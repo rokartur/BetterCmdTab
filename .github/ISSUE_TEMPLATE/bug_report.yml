@@ -39,10 +39,9 @@ body:
       description: Pick the release shown in Settings > About.
       options:
         # release-options:start
-        - "26.8-beta.10 (20261102111014) — beta"
-        - "26.7 (20260813144806) — latest"
+        - "26.8 (20261129211504) — latest"
+        - "26.7 (20260813144806) — release"
         - "26.6.1 (20260703123053) — release"
-        - "26.6 (20260702140005) — release"
         # release-options:end
         - Other / not listed
     validations:
