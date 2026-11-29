@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import Testing
@@ -82,21 +83,44 @@ struct WindowEnumeratorTests {
         #expect(WindowEnumerator.cgWindowBucket(layer: 20, alpha: 1.0, width: 83, height: 103, stageManager: true) == .nonNormalLayer)
     }
 
-    @Test("An 84 × 77 untitled AXDialog is eligible for the auxiliary window check")
+    // MARK: - text input indicator
+
+    @Test("84x77 untitled AXDialog -> small untitled dialog")
     func textInputIndicatorShape() {
         #expect(WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 84, height: 77)))
     }
 
-    @Test("Titled, standard, larger and unknown windows skip the auxiliary window check")
+    @Test("titled, standard, >=100pt, zero-sided or unknown-size windows -> not a small untitled dialog")
     func keepOtherWindowShapes() {
         let small = CGSize(width: 84, height: 77)
         #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "Preview", size: small))
         #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXStandardWindow", title: "", size: small))
         #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 83, height: 103)))
         #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 100, height: 77)))
-        #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: .zero))
+        #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 84, height: 100)))
+        #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 0, height: 77)))
+        #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: CGSize(width: 84, height: 0)))
         #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: "", size: nil))
-        #expect(!WindowEnumerator.isSmallUntitledDialog(subrole: "AXDialog", title: nil, size: small))
+    }
+
+    @Test("not main, not modal, AXCloseButton kAXErrorNoValue -> chromeless")
+    func chromelessDialog() {
+        #expect(WindowEnumerator.isChromelessDialog(values: [false as NSNumber, false as NSNumber, axError(.noValue)]))
+    }
+
+    @Test("main, modal, closable or unreadable dialogs -> kept")
+    func keepDialogsWithChrome() {
+        #expect(!WindowEnumerator.isChromelessDialog(values: [true as NSNumber, false as NSNumber, axError(.noValue)]))
+        #expect(!WindowEnumerator.isChromelessDialog(values: [false as NSNumber, true as NSNumber, axError(.noValue)]))
+        #expect(!WindowEnumerator.isChromelessDialog(values: [false as NSNumber, false as NSNumber, AXUIElementCreateSystemWide()]))
+        #expect(!WindowEnumerator.isChromelessDialog(values: [false as NSNumber, false as NSNumber, axError(.attributeUnsupported)]))
+        #expect(!WindowEnumerator.isChromelessDialog(values: [axError(.noValue), false as NSNumber, axError(.noValue)]))
+        #expect(!WindowEnumerator.isChromelessDialog(values: [false as NSNumber, false as NSNumber]))
+    }
+
+    private func axError(_ error: AXError) -> AXValue {
+        var error = error
+        return AXValueCreate(.axError, &error)!
     }
 
     // MARK: - snapshot z-order
