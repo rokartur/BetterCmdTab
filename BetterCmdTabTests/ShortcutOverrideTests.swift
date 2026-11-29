@@ -168,6 +168,16 @@ struct ShortcutOverrideTests {
         #expect(corrupt?.panelScalePercent == 150)
     }
 
+    @Test("layoutMode accepts the windowShelf spellings grid and previews (#315)")
+    func layoutModeAcceptsShelfSpellings() {
+        let parsed = ShortcutOverride(dictionary: ["layoutMode": "previews"])
+        #expect(parsed?.layoutMode == .windowPreview)
+        #expect(parsed?.dictionary["layoutMode"] == "windowPreview")
+        #expect(SwitcherLayoutMode(rawValue: "grid") == .gridView)
+        #expect(SwitcherLayoutMode(rawValue: "iconDock")?.rawValue == "iconDock")
+        #expect(SwitcherLayoutMode(rawValue: "bogus") == nil)
+    }
+
     @Test("unknown keys survive the round-trip instead of being stripped")
     func dictionaryPassesThroughUnknownKeys() {
         let parsed = ShortcutOverride(dictionary: ["spaceScope": "allSpaces", "futureField": "42"])
