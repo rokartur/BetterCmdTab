@@ -8,6 +8,17 @@ enum SwitcherLayoutMode: String, CaseIterable {
     case gridView = "iconDock"
     case windowPreview
 
+    /// Also accepts the `windowShelf` spellings `grid` and `previews`: a config file using them
+    /// was dropped silently and showed the icon grid (#315).
+    init?(rawValue: String) {
+        switch rawValue {
+        case "list": self = .list
+        case "iconDock", "grid": self = .gridView
+        case "windowPreview", "previews": self = .windowPreview
+        default: return nil
+        }
+    }
+
     var displayName: String {
         switch self {
         case .list: return String(localized: "List")
