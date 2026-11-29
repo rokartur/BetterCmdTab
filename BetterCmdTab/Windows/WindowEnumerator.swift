@@ -128,6 +128,7 @@ enum WindowEnumerator {
     /// levels 1–19 (floating "keep on top", modal panel, utility) are legitimate
     /// user windows kept in the switcher.
     static let dockWindowLevel = Int(CGWindowLevelForKey(.dockWindow))
+    static let junkSurfaceSide: CGFloat = 100
 
     private static let windowManagerDefaults = UserDefaults(suiteName: "com.apple.WindowManager")
 
@@ -174,7 +175,7 @@ enum WindowEnumerator {
         // false under Stage Manager: it reports every off-stage window at its
         // ~83×103 strip-tile size, so the gate would exclude real user windows
         // from the CG hint and the on-screen set (#116).
-        if !stageManager, width < 100 || height < 100 { return .excluded }
+        if !stageManager, width < Self.junkSurfaceSide || height < Self.junkSurfaceSide { return .excluded }
         return .normal
     }
 
@@ -430,7 +431,7 @@ enum WindowEnumerator {
                     if let sv = sizeValue, CFGetTypeID(sv) == AXValueGetTypeID() {
                         var size = CGSize.zero
                         AXValueGetValue(sv as! AXValue, .cgSize, &size)
-                        if size.width < 100 || size.height < 100 { continue }
+                        if size.width < Self.junkSurfaceSide || size.height < Self.junkSurfaceSide { continue }
                     } else {
                         continue
                     }
@@ -447,9 +448,9 @@ enum WindowEnumerator {
             kAXStandardWindowSubrole as String,
             kAXDialogSubrole as String,
         ]
-        // Fetch all five per-window attributes in a single AX round-trip rather
-        // than five sequential ones. The scan is bound by cross-process AX IPC
-        // latency, not CPU, so collapsing 5 IPCs → 1 per window is the largest
+        // Fetch the per-window attributes in a single AX round-trip rather
+        // than one per attribute. The scan is bound by cross-process AX IPC
+        // latency, not CPU, so collapsing them to 1 per window is the largest
         // reveal-latency win here (measured ~70% faster end-to-end, byte-
         // identical results vs the per-attribute reads). With options 0 a
         // missing attribute comes back as an AXValue error placeholder, which
@@ -463,8 +464,8 @@ enum WindowEnumerator {
             kAXPositionAttribute,
             kAXSizeAttribute,
         ] as CFArray
-        // Per-window attributes, fetched once each (one AX IPC per window —
-        // same round-trip count as processing inline). We materialize them up
+        // Per-window attributes, one batched AX IPC per window (blank titles
+        // and small untitled dialogs pay extra reads). We materialize them up
         // front because the merged-window dedup below needs to know which
         // frames belong to a native tab group *before* deciding what to drop,
         // and that fact can come from any window in the list regardless of
@@ -482,6 +483,7 @@ enum WindowEnumerator {
         }
         var raws: [RawWindow] = []
         raws.reserveCapacity(elements.count)
+        let isOwnProcess = pid == getpid()
         for window in elements {
             AXUIElementSetMessagingTimeout(window, Self.confirmedTimeout)
             var valuesRef: CFArray?
@@ -495,15 +497,22 @@ enum WindowEnumerator {
             let minimized = (values[2] as? Bool) ?? false
             let fullscreen = (values[3] as? Bool) ?? false
             var windowTitle = (values[4] as? String) ?? ""
-            // Walking our own AX tree off main re-enters the layout engine (see `isOwnProcess` below).
-            if windowTitle.isEmpty, pid != getpid() {
+            let size = sizeFromAttribute(values[6])
+            // TextInputUI lists its cursor indicator as an untitled AXDialog beside the real window.
+            // AXSize is the real size even when Stage Manager gives WindowServer strip-tile bounds.
+            if !isOwnProcess, isSmallUntitledDialog(subrole: subrole, title: windowTitle, size: size),
+               isChromelessDialog(window) {
+                Log.switcher.debug("dropped chromeless dialog wid \(widByElement[AXRef(element: window)] ?? 0) for pid \(pid)")
+                continue
+            }
+            // Walking our own AX tree off main re-enters the layout engine (see `isOwnProcess` in SwitcherController).
+            if windowTitle.isEmpty, !isOwnProcess {
                 windowTitle = contentTitle(of: window, timeout: Self.confirmedTimeout)
             }
             // Minimized windows legitimately share (0, 0), so they never group.
             // Fullscreen windows keep their frame: `resolveTabStacks` never folds
             // one (two fullscreen windows share the display frame, issue #10) but
             // lets it anchor its spaceless background tabs (#301).
-            let size = sizeFromAttribute(values[6])
             let frame = minimized ? nil : frameFromAttributes(values[5], size: size)
 
             raws.append(RawWindow(
@@ -567,7 +576,6 @@ enum WindowEnumerator {
             expand: expand,
             stageManager: stageManager
         )
-        let isOwnProcess = pid == getpid()
         for (i, raw) in raws.enumerated() where resolution.keep[i] {
             let siblings = resolution.siblingIndices[i] ?? []
             let tabRefs: [TabWindowRef] = siblings.isEmpty ? [] : ([i] + siblings).map { idx in
@@ -745,6 +753,28 @@ enum WindowEnumerator {
         var keep = [Bool](repeating: true, count: n)
         for i in 0..<n where isTab[i] { keep[i] = false }
         return TabResolution(keep: keep, siblingIndices: siblings, tabSibling: [Bool](repeating: false, count: n))
+    }
+
+    static func isSmallUntitledDialog(subrole: String, title: String, size: CGSize?) -> Bool {
+        guard subrole == kAXDialogSubrole as String, title.isEmpty, let size else { return false }
+        return size.width > 0 && size.width < Self.junkSurfaceSide && size.height > 0 && size.height < Self.junkSurfaceSide
+    }
+
+    private static func isChromelessDialog(_ window: AXUIElement) -> Bool {
+        let attributes = [kAXMainAttribute, kAXModalAttribute, kAXCloseButtonAttribute] as CFArray
+        var valuesRef: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(window, attributes, AXCopyMultipleAttributeOptions(rawValue: 0), &valuesRef) == .success,
+              let values = valuesRef as? [AnyObject] else { return false }
+        return isChromelessDialog(values: values)
+    }
+
+    /// True when AXMain and AXModal read false and AXCloseButton reads kAXErrorNoValue;
+    /// any failed read keeps the window.
+    static func isChromelessDialog(values: [AnyObject]) -> Bool {
+        guard values.count == 3, (values[0] as? Bool) == false, (values[1] as? Bool) == false,
+              CFGetTypeID(values[2]) == AXValueGetTypeID() else { return false }
+        var closeButtonError = AXError.success
+        return AXValueGetValue(values[2] as! AXValue, .axError, &closeButtonError) && closeButtonError == .noValue
     }
 
     /// Title of a window whose own AXTitle is blank, read from its first child group:
