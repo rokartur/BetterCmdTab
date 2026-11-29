@@ -43,6 +43,20 @@ enum PreviewTitleAlignment: String, CaseIterable {
     }
 }
 
+/// Which edge of a window-preview tile holds the title row (#333). `.top` swaps
+/// it with the letter-hint strip; the thumbnail stays between them.
+enum PreviewTitlePosition: String, CaseIterable {
+    case bottom
+    case top
+
+    var displayName: String {
+        switch self {
+        case .bottom: return String(localized: "Bottom")
+        case .top: return String(localized: "Top")
+        }
+    }
+}
+
 /// Which part of a long title is elided with an ellipsis (#90). Users with
 /// meaningful info at both ends of a title (URLs, project paths) can move the
 /// ellipsis; default `.tail` keeps the historical truncate-at-end behavior.
@@ -550,6 +564,7 @@ struct ShortcutOverride: Equatable, Sendable {
     var backdropMaterial: BackdropMaterial?
     var showWindowTitleLabel: Bool?
     var previewTitleAlignment: PreviewTitleAlignment?
+    var previewTitlePosition: PreviewTitlePosition?
     var titleTruncationMode: TitleTruncationMode?
     var boldSelectedLabel: Bool?
     var showApplicationNames: Bool?
@@ -577,7 +592,7 @@ struct ShortcutOverride: Equatable, Sendable {
             && gridMaxColumns == nil && listWidthPercent == nil
             && panelOpacity == nil && panelCornerRadius == nil && backdropMaterial == nil
             && showWindowTitleLabel == nil && previewTitleAlignment == nil
-            && titleTruncationMode == nil
+            && previewTitlePosition == nil && titleTruncationMode == nil
             && boldSelectedLabel == nil && showApplicationNames == nil
             && showWindowStatusIcons == nil
             && showUnreadBadges == nil && letterHintsEnabled == nil
@@ -614,6 +629,7 @@ struct ShortcutOverride: Equatable, Sendable {
         if let backdropMaterial { d["backdropMaterial"] = backdropMaterial.rawValue }
         put("showWindowTitleLabel", showWindowTitleLabel)
         if let previewTitleAlignment { d["previewTitleAlignment"] = previewTitleAlignment.rawValue }
+        if let previewTitlePosition { d["previewTitlePosition"] = previewTitlePosition.rawValue }
         if let titleTruncationMode { d["titleTruncationMode"] = titleTruncationMode.rawValue }
         put("boldSelectedLabel", boldSelectedLabel)
         put("showApplicationNames", showApplicationNames)
@@ -633,7 +649,7 @@ struct ShortcutOverride: Equatable, Sendable {
         "stayOpenOnQuickTap", "layoutMode", "panelSize", "panelScalePercent",
         "panelAppearance", "fontScale", "fontFace",
         "gridMaxColumns", "listWidthPercent", "panelOpacity", "panelCornerRadius", "backdropMaterial",
-        "showWindowTitleLabel", "previewTitleAlignment", "titleTruncationMode",
+        "showWindowTitleLabel", "previewTitleAlignment", "previewTitlePosition", "titleTruncationMode",
         "boldSelectedLabel", "showApplicationNames", "showWindowStatusIcons", "showUnreadBadges",
         "letterHintsEnabled",
     ]
@@ -671,6 +687,7 @@ struct ShortcutOverride: Equatable, Sendable {
         backdropMaterial = dictionary["backdropMaterial"].flatMap(BackdropMaterial.init(rawValue:))
         showWindowTitleLabel = bool("showWindowTitleLabel")
         previewTitleAlignment = dictionary["previewTitleAlignment"].flatMap(PreviewTitleAlignment.init(rawValue:))
+        previewTitlePosition = dictionary["previewTitlePosition"].flatMap(PreviewTitlePosition.init(rawValue:))
         titleTruncationMode = dictionary["titleTruncationMode"].flatMap(TitleTruncationMode.init(rawValue:))
         boldSelectedLabel = bool("boldSelectedLabel")
         showApplicationNames = bool("showApplicationNames")
@@ -1154,6 +1171,7 @@ final class Preferences: ObservableObject {
         static let movePointerAcrossDisplays = "Switcher.movePointerAcrossDisplays"
         static let verticalPosition = "Switcher.verticalPosition"
         static let previewTitleAlignment = "Switcher.previewTitleAlignment"
+        static let previewTitlePosition = "Switcher.previewTitlePosition"
         static let titleTruncationMode = "Switcher.titleTruncationMode"
         static let boldSelectedLabel = "Switcher.boldSelectedLabel"
     }
@@ -2038,6 +2056,14 @@ final class Preferences: ObservableObject {
         }
     }
 
+    /// Vertical placement of the window-preview title row (#333). Default bottom.
+    @Published var previewTitlePosition: PreviewTitlePosition {
+        didSet {
+            guard oldValue != previewTitlePosition else { return }
+            UserDefaults.standard.set(previewTitlePosition.rawValue, forKey: Keys.previewTitlePosition)
+        }
+    }
+
     /// Which part of a long title is shortened with an ellipsis, in every
     /// layout and the tab strip (#90). Default `.tail` — unchanged from before.
     @Published var titleTruncationMode: TitleTruncationMode {
@@ -2865,6 +2891,8 @@ final class Preferences: ObservableObject {
         self.showWindowStatusIcons = defaults.object(forKey: Keys.showWindowStatusIcons) as? Bool ?? true
         self.previewTitleAlignment = defaults.string(forKey: Keys.previewTitleAlignment)
             .flatMap(PreviewTitleAlignment.init(rawValue:)) ?? .center
+        self.previewTitlePosition = defaults.string(forKey: Keys.previewTitlePosition)
+            .flatMap(PreviewTitlePosition.init(rawValue:)) ?? .bottom
         self.titleTruncationMode = defaults.string(forKey: Keys.titleTruncationMode)
             .flatMap(TitleTruncationMode.init(rawValue:)) ?? .tail
         self.boldSelectedLabel = defaults.object(forKey: Keys.boldSelectedLabel) as? Bool ?? true
@@ -3031,6 +3059,7 @@ final class Preferences: ObservableObject {
         showWindowStatusIcons = defaults.object(forKey: Keys.showWindowStatusIcons) as? Bool ?? true
         showApplicationNames = defaults.object(forKey: Keys.showApplicationNames) as? Bool ?? true
         previewTitleAlignment = defaults.string(forKey: Keys.previewTitleAlignment).flatMap(PreviewTitleAlignment.init(rawValue:)) ?? .center
+        previewTitlePosition = defaults.string(forKey: Keys.previewTitlePosition).flatMap(PreviewTitlePosition.init(rawValue:)) ?? .bottom
         titleTruncationMode = defaults.string(forKey: Keys.titleTruncationMode).flatMap(TitleTruncationMode.init(rawValue:)) ?? .tail
         boldSelectedLabel = defaults.object(forKey: Keys.boldSelectedLabel) as? Bool ?? true
         panelOpacity = Self.loadClamped(Keys.panelOpacity, default: 100, clamp: Self.clampOpacity, from: defaults)

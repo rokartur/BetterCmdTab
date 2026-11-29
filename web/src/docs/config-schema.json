@@ -498,6 +498,18 @@
       ],
       "type" : "string"
     },
+    "previewTitlePosition" : {
+      "description" : "Whether the title row sits above or below each window-preview thumbnail. Top moves the letter hints below it.",
+      "enum" : [
+        "bottom",
+        "top"
+      ],
+      "enumDescriptions" : [
+        "Bottom",
+        "Top"
+      ],
+      "type" : "string"
+    },
     "quickJumpMappings" : {
       "description" : "Persistent app-to-letter mappings used only while the switcher panel is open.",
       "items" : {
@@ -833,6 +845,18 @@
               "Left",
               "Center",
               "Right"
+            ],
+            "type" : "string"
+          },
+          "previewTitlePosition" : {
+            "description" : "Override: Whether the title row sits above or below each window-preview thumbnail. Top moves the letter hints below it.",
+            "enum" : [
+              "bottom",
+              "top"
+            ],
+            "enumDescriptions" : [
+              "Bottom",
+              "Top"
             ],
             "type" : "string"
           },

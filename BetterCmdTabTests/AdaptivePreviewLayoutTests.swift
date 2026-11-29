@@ -35,4 +35,16 @@ struct AdaptivePreviewLayoutTests {
         #expect(fit.rows.map(\.indices) == [0..<2, 2..<3])
         #expect(fit.rows.map(\.width) == [310, 100])
     }
+
+    // Tile 200 high: letter strip 20, thumbnail 150, title row 30.
+    @Test func titleOnTopSwapsTitleRowAndLetterStrip() {
+        let bottom = SwitcherPreviewItemView.bandLayout(
+            position: .bottom, tileHeight: 200, letterArea: 20, thumbHeight: 150, labelArea: 30
+        )
+        #expect(bottom == (thumbY: 30, letterMidY: 190, labelMidY: 15))
+        let top = SwitcherPreviewItemView.bandLayout(
+            position: .top, tileHeight: 200, letterArea: 20, thumbHeight: 150, labelArea: 30
+        )
+        #expect(top == (thumbY: 20, letterMidY: 10, labelMidY: 185))
+    }
 }

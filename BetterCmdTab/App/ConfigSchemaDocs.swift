@@ -185,7 +185,7 @@ enum ConfigSchemaDocs {
         "windowShelf", "expandBrowserTabsAsWindows", "stayOpenOnRelease", "stayOpenOnQuickTap",
         "layoutMode", "panelScalePercent", "panelAppearance", "fontScale", "fontFace",
         "gridMaxColumns", "listWidthPercent", "panelOpacity", "panelCornerRadius",
-        "backdropMaterial", "showWindowTitleLabel", "previewTitleAlignment",
+        "backdropMaterial", "showWindowTitleLabel", "previewTitleAlignment", "previewTitlePosition",
         "titleTruncationMode", "boldSelectedLabel", "showApplicationNames",
         "showWindowStatusIcons", "showUnreadBadges", "letterHintsEnabled",
     ]
@@ -320,6 +320,9 @@ enum ConfigSchemaDocs {
         "previewTitleAlignment": ConfigSettingDoc(
             "string", "Where the title sits under each window-preview tile.",
             values: ConfigValues(PreviewTitleAlignment.self, \.displayName)),
+        "previewTitlePosition": ConfigSettingDoc(
+            "string", "Whether the title row sits above or below each window-preview thumbnail. Top moves the letter hints below it.",
+            values: ConfigValues(PreviewTitlePosition.self, \.displayName)),
         "titleTruncationMode": ConfigSettingDoc(
             "string", "Which part of a too-long title is replaced by an ellipsis.",
             values: ConfigValues(TitleTruncationMode.self, \.displayName)),

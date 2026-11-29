@@ -2445,6 +2445,52 @@
         }
       }
     },
+    "Bottom" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abajo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En bas"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "下"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dół"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Снизу"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "底部"
+          }
+        }
+      }
+    },
     "Bring every hidden app back." : {
       "localizations" : {
         "de" : {
@@ -18986,6 +19032,52 @@
         }
       }
     },
+    "Show the title above or below each Previews thumbnail. Top moves letter hints below it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titel über oder unter jeder Vorschau-Miniatur anzeigen. Oben verschiebt die Buchstabenhinweise darunter."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra el título encima o debajo de cada miniatura de Vistas previas. Arriba mueve las indicaciones con letras debajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche le titre au-dessus ou en dessous de chaque miniature des Aperçus. En haut déplace les indices de lettres en dessous."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "各プレビューのサムネイルの上または下にタイトルを表示します。上にすると文字ヒントはサムネイルの下に移動します。"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokazuj tytuł nad lub pod każdą miniaturą w Podglądach. Góra przenosi podpowiedzi literowe pod miniaturę."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать заголовок над или под каждой миниатюрой в режиме превью. Сверху перемещает буквенные подсказки под миниатюру."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在每个预览缩略图的上方或下方显示标题。选择顶部时，字母提示移到缩略图下方。"
+          }
+        }
+      }
+    },
     "Show unread badges" : {
       "localizations" : {
         "de" : {
@@ -22118,6 +22210,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "标题对齐"
+          }
+        }
+      }
+    },
+    "Title position" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titelposition"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posición del título"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Position du titre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タイトルの位置"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozycja tytułu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Положение заголовка"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "标题位置"
           }
         }
       }

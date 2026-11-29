@@ -190,6 +190,7 @@ enum SearchID {
     static let listMaxWidth = "appearance.listMaxWidth"
     static let windowTitle = "appearance.windowTitle"
     static let titleAlignment = "appearance.titleAlignment"
+    static let titlePosition = "appearance.titlePosition"
     static let titleTruncation = "appearance.titleTruncation"
     static let textSize = "appearance.textSize"
     static let fontFace = "appearance.fontFace"
@@ -590,6 +591,8 @@ enum SettingsCatalog {
              String(localized: "Show window title"), ["window title", "title", "label", "name"]),
         item(SearchID.titleAlignment, .appearance, SettingsAnchor.appearanceLabels, String(localized: "Appearance"), String(localized: "Labels"),
              String(localized: "Title alignment"), ["title", "alignment", "align", "left", "center", "centre", "right", "position"]),
+        item(SearchID.titlePosition, .appearance, SettingsAnchor.appearanceLabels, String(localized: "Appearance"), String(localized: "Labels"),
+             String(localized: "Title position"), ["title", "position", "top", "bottom", "above", "below", "thumbnail", "preview"]),
         item(SearchID.titleTruncation, .appearance, SettingsAnchor.appearanceLabels, String(localized: "Appearance"), String(localized: "Labels"),
              String(localized: "Ellipsis position"), ["ellipsis", "truncate", "truncation", "beginning", "middle", "end", "long title", "shorten", "title"]),
         item(SearchID.boldSelected, .appearance, SettingsAnchor.appearanceLabels, String(localized: "Appearance"), String(localized: "Labels"),

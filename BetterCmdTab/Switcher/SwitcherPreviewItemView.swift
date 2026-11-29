@@ -356,6 +356,20 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
         }
     }
 
+    /// Vertical placement of the three tile bands (#333), in AppKit's bottom-up
+    /// coordinates. `.top` swaps the title row and letter strip around the thumbnail.
+    nonisolated static func bandLayout(
+        position: PreviewTitlePosition, tileHeight: CGFloat,
+        letterArea: CGFloat, thumbHeight: CGFloat, labelArea: CGFloat
+    ) -> (thumbY: CGFloat, letterMidY: CGFloat, labelMidY: CGFloat) {
+        switch position {
+        case .bottom:
+            return (tileHeight - letterArea - thumbHeight, tileHeight - letterArea / 2, labelArea / 2)
+        case .top:
+            return (tileHeight - labelArea - thumbHeight, letterArea / 2, tileHeight - labelArea / 2)
+        }
+    }
+
     private func renderLetter() {
         let labelStr = currentLabel.uppercased()
         guard !labelStr.isEmpty else {
@@ -383,21 +397,25 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
         let w = bounds.width
         let letterArea = m.previewLetterArea
         let thumbH = m.previewThumbHeight
+        let labelAreaH = m.previewLabelArea
+        let bands = Self.bandLayout(
+            position: effective.previewTitlePosition, tileHeight: bounds.height,
+            letterArea: letterArea, thumbHeight: thumbH, labelArea: labelAreaH
+        )
 
-        // Top→bottom: letter strip, thumbnail, label row.
-        let thumbRect = NSRect(x: 0, y: bounds.height - letterArea - thumbH, width: w, height: thumbH)
+        let thumbRect = NSRect(x: 0, y: bands.thumbY, width: w, height: thumbH)
         thumbContainer.frame = thumbRect
         imageView.frame = thumbContainer.bounds
         selectionBackdrop.frame = thumbRect.insetBy(dx: -m.previewSelectionInset, dy: -m.previewSelectionInset)
 
-        // Letter centered in the top strip.
+        // Letter centered in its strip.
         if letterArea > 0 {
             letterLabel.sizeToFit()
             let lw = ceil(letterLabel.frame.width)
             let lh = ceil(letterLabel.frame.height)
             letterLabel.frame = NSRect(
                 x: round((w - lw) / 2),
-                y: round(bounds.height - letterArea / 2 - lh / 2),
+                y: round(bands.letterMidY - lh / 2),
                 width: lw,
                 height: lh
             )
@@ -408,7 +426,6 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
         // Label row: small app icon + window title (+ optional count badge),
         // centered as a group. When both "show app names" and "show window title"
         // are off, previewLabelArea is 0 and the band is omitted entirely.
-        let labelAreaH = m.previewLabelArea
         if labelAreaH == 0 {
             // No label band: thumbnail-only tile. Collapse the icon/title frames
             // and hide the badge pill outright — with no title to sit beside, a
@@ -463,7 +480,7 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
                 groupWidth: groupW,
                 tileWidth: w
             )
-            let rowMidY = labelAreaH / 2
+            let rowMidY = bands.labelMidY
             iconView.frame = NSRect(
                 x: startX,
                 y: round(rowMidY - iconSize / 2),
