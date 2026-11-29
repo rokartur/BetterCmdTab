@@ -134,6 +134,7 @@ struct ShortcutOverrideTests {
         ov.backdropMaterial = .sidebar
         ov.showWindowTitleLabel = false
         ov.previewTitleAlignment = .leading
+        ov.previewTitlePosition = .top
         ov.titleTruncationMode = .middle
         ov.boldSelectedLabel = false
         ov.showApplicationNames = true

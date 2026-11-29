@@ -15,6 +15,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
     private var layoutRadio: SettingsRadioGroupView!
     private var appearanceRadio: SettingsRadioGroupView!
     private var titleAlignmentRadio: SettingsRadioGroupView!
+    private var titlePositionRadio: SettingsRadioGroupView!
     private var truncationRadio: SettingsRadioGroupView!
     private let gridPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let selectionColorPopup = NSPopUpButton(frame: .zero, pullsDown: false)
@@ -147,6 +148,11 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         addRow(to: labels, title: String(localized: "Title alignment"),
                subtitle: String(localized: "Position of the title under each Previews tile."),
                accessory: titleAlignmentRadio, searchItemID: SearchID.titleAlignment)
+
+        titlePositionRadio = makeTitlePositionRadio()
+        addRow(to: labels, title: String(localized: "Title position"),
+               subtitle: String(localized: "Show the title above or below each Previews thumbnail. Top moves letter hints below it."),
+               accessory: titlePositionRadio, searchItemID: SearchID.titlePosition)
 
         truncationRadio = makeTruncationRadio()
         addRow(to: labels, title: String(localized: "Ellipsis position"),
@@ -317,6 +323,18 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         return group
     }
 
+    private func makeTitlePositionRadio() -> SettingsRadioGroupView {
+        let options = PreviewTitlePosition.allCases.map { position in
+            SettingsRadioGroupView.Option(identifier: position.rawValue, title: position.displayName)
+        }
+        let group = SettingsRadioGroupView(options: options, orientation: .horizontal)
+        group.onSelectionChange = { id in
+            guard let position = PreviewTitlePosition(rawValue: id) else { return }
+            Preferences.shared.previewTitlePosition = position
+        }
+        return group
+    }
+
     private func makeTruncationRadio() -> SettingsRadioGroupView {
         let options = truncationModes.map { mode in
             SettingsRadioGroupView.Option(identifier: mode.rawValue, title: mode.displayName)
@@ -385,6 +403,10 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         prefs.$previewTitleAlignment
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.selectTitleAlignment($0) }
+            .store(in: &cancellables)
+        prefs.$previewTitlePosition
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] in self?.titlePositionRadio.select(identifier: $0.rawValue) }
             .store(in: &cancellables)
         prefs.$titleTruncationMode
             .receive(on: DispatchQueue.main)
@@ -477,6 +499,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         Self.applyInteger(prefs.listWidthPercent, slider: listWidthSlider, field: listWidthValueField)
         windowTitleSwitch.sync()
         selectTitleAlignment(prefs.previewTitleAlignment)
+        titlePositionRadio.select(identifier: prefs.previewTitlePosition.rawValue)
         selectTruncationMode(prefs.titleTruncationMode)
         selectFontScale(prefs.fontScale)
         selectFontFace(prefs.fontFace)

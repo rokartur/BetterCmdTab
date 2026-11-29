@@ -41,6 +41,7 @@ struct EffectiveSettings {
     // showApplicationNames, showUnreadBadges, letterHintsEnabled.
     var showWindowTitleLabel: Bool
     let previewTitleAlignment: PreviewTitleAlignment
+    let previewTitlePosition: PreviewTitlePosition
     let titleTruncationMode: TitleTruncationMode
     let boldSelectedLabel: Bool
     var showApplicationNames: Bool
@@ -93,6 +94,7 @@ extension Preferences {
             backdropMaterial: override.backdropMaterial ?? backdropMaterial,
             showWindowTitleLabel: override.showWindowTitleLabel ?? showWindowTitleLabel,
             previewTitleAlignment: override.previewTitleAlignment ?? previewTitleAlignment,
+            previewTitlePosition: override.previewTitlePosition ?? previewTitlePosition,
             titleTruncationMode: override.titleTruncationMode ?? titleTruncationMode,
             boldSelectedLabel: override.boldSelectedLabel ?? boldSelectedLabel,
             showApplicationNames: override.showApplicationNames ?? showApplicationNames,
