@@ -74,4 +74,24 @@ struct HotkeyTapTriggerMatchTests {
         #expect(HotkeyTap.chordModifierHeld(.maskControl, flags: [.maskControl, .maskAlternate],
                                             switchHoldModifiers: .maskAlternate))
     }
+
+    // MARK: Letter jump
+
+    @Test func letterJumpTakesABareOrShiftedLetter() {
+        #expect(HotkeyTap.letterJumpLetter(for: "k", optionHeld: false, controlHeld: false, reserved: []) == "k")
+        #expect(HotkeyTap.letterJumpLetter(for: "K", optionHeld: false, controlHeld: false, reserved: []) == "k")
+    }
+
+    @Test func letterJumpLeavesAnotherToolsChordAlone() {
+        // ⌃⌥⌘K with a ⌘-held switcher: a remapper layer's Down arrow, not a jump to "k".
+        #expect(HotkeyTap.letterJumpLetter(for: "k", optionHeld: true, controlHeld: true, reserved: []) == nil)
+        #expect(HotkeyTap.letterJumpLetter(for: "k", optionHeld: true, controlHeld: false, reserved: []) == nil)
+        #expect(HotkeyTap.letterJumpLetter(for: "k", optionHeld: false, controlHeld: true, reserved: []) == nil)
+    }
+
+    @Test func letterJumpSkipsReservedAndNonLatinKeys() {
+        #expect(HotkeyTap.letterJumpLetter(for: "w", optionHeld: false, controlHeld: false, reserved: ["w"]) == nil)
+        #expect(HotkeyTap.letterJumpLetter(for: "þ", optionHeld: false, controlHeld: false, reserved: []) == nil)
+        #expect(HotkeyTap.letterJumpLetter(for: "5", optionHeld: false, controlHeld: false, reserved: []) == nil)
+    }
 }

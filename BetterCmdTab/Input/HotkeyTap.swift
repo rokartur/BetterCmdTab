@@ -876,6 +876,20 @@ final class HotkeyTap: @unchecked Sendable {
         return nil
     }
 
+    /// Pure: the letter a key jumps to, or `nil` when the keystroke is not a jump
+    /// and passes through. ⌃ or ⌥ beyond the switcher's own hold modifier makes it
+    /// another tool's chord, such as a remapper layer that turns the letter into an
+    /// arrow key; swallowing it here would keep that tool from ever seeing it.
+    static func letterJumpLetter(
+        for typed: Character, optionHeld: Bool, controlHeld: Bool, reserved: Set<Character>
+    ) -> Character? {
+        guard !optionHeld, !controlHeld else { return nil }
+        let lower = Character(typed.lowercased())
+        guard lower.isLetter, let ascii = lower.asciiValue, ascii >= 0x61, ascii <= 0x7A,
+              !reserved.contains(lower) else { return nil }
+        return lower
+    }
+
     /// Pure mapping from a typed character to the corresponding nav `Event`,
     /// matching the bare arrow keys (h↔←, l↔→, k↔↑, j↔↓). Returns `nil` for
     /// any non-vim character so the caller can fall back to the existing
@@ -1652,11 +1666,10 @@ final class HotkeyTap: @unchecked Sendable {
                                                                     option: false, special: special) {
                                     deliver(event); return nil
                                 }
-                                let lower = Character(letter.lowercased())
-                                if lower.isLetter,
-                                   let ascii = lower.asciiValue,
-                                   ascii >= 0x61 && ascii <= 0x7A,
-                                   !reservedLetters.withLock({ $0.contains(lower) }) {
+                                if let lower = Self.letterJumpLetter(
+                                    for: letter, optionHeld: optionHeld, controlHeld: controlHeld,
+                                    reserved: reservedLetters.withLock { $0 }
+                                ) {
                                     deliver(.letterInput(lower))
                                     return nil
                                 }
