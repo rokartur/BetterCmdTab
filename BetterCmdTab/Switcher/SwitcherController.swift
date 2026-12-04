@@ -4737,6 +4737,12 @@ final class SwitcherController: SwitcherViewDelegate {
     }
 
     private func commit() {
+        // No open session: a quick tap's release reaches here twice, once from
+        // reveal()'s post-present rescue and once from the tap's queued
+        // `.releaseCmd`. The second one must not bump `revealGeneration` (that
+        // cancels the first commit's `finishDismiss`) or order the panel out
+        // while the first commit's focus writes are still in flight.
+        guard phase != .idle else { return }
         // Drilled-in commits go through the tab activation path instead of
         // activating the parent window.
         if tabDrillActive {
