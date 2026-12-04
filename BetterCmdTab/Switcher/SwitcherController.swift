@@ -3304,7 +3304,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 // (`.idle`): the commit already bumped its target, and a late
                 // stale anchor must not outrank it.
                 if wid != 0, self.phase != .idle {
-                    self.windowMRU.noteFocus(pid: pid, wid: wid, isFrontmost: true)
+                    self.windowMRU.bump(pid: pid, wid: wid)
                     self.recaptureLeavingWindow(wid)
                 }
                 // `.primed` only: reveal() consumes + nils this and flips to
@@ -3408,7 +3408,7 @@ final class SwitcherController: SwitcherViewDelegate {
                     // Same MRU self-heal as the primed prefetch (#85) — this
                     // branch serves gesture/scoped opens, which skip it.
                     if wid != 0, self.phase != .idle {
-                        self.windowMRU.noteFocus(pid: pid, wid: wid, isFrontmost: true)
+                        self.windowMRU.bump(pid: pid, wid: wid)
                         self.recaptureLeavingWindow(wid)
                     }
                     // Ahead of the window-capture guard on purpose: which display
@@ -3991,7 +3991,8 @@ final class SwitcherController: SwitcherViewDelegate {
             && BrowserTabs.Family.from(bundleID: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier) != nil
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let info = isBrowser ? BrowserTabFocusObserver.focusedWindowInfo(pid: pid) : nil
-            let wid = info?.wid ?? WindowMRUTracker.focusedWindowID(pid: pid)
+            let focused = info.map { (wid: $0.wid, isStandard: $0.isStandard) } ?? WindowMRUTracker.focusedWindow(pid: pid)
+            let wid = focused.wid
             DispatchQueue.main.async {
                 guard let self else { return }
                 let isCurrent = !self.didShutdown && self.focusSyncTokens[pid] == token
@@ -4001,7 +4002,9 @@ final class SwitcherController: SwitcherViewDelegate {
                     let mayBump = FocusResolveRetry.mayBump(attempt: attempt, resolved: wid != 0, isFrontmost: isFrontmost)
                     // The switcher panel is no window to return to; ranking it would put it ahead of the user's own.
                     let isOwnPanel = pid == getpid() && Int(wid) == self.panel.windowNumber
-                    if mayBump, !isOwnPanel { self.windowMRU.noteFocus(pid: pid, wid: wid, isFrontmost: isFrontmost) }
+                    if mayBump, !isOwnPanel {
+                        self.windowMRU.noteFocus(pid: pid, wid: wid, isFrontmost: isFrontmost, isStandard: focused.isStandard)
+                    }
                     self.focusResolveRetries.removeValue(forKey: pid)?.cancel()
                     if let delay = FocusResolveRetry.delay(afterAttempt: attempt, resolved: wid != 0, isFrontmost: isFrontmost) {
                         self.scheduleFocusResolveRetry(pid: pid, attempt: attempt, delay: delay)

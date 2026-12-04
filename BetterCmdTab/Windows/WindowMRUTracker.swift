@@ -86,8 +86,11 @@ final class WindowMRUTracker {
     /// A focus change the tracker observed. The frontmost app's window becomes the
     /// most recent one. A window of any other app was not used by the user: it takes
     /// the place of its app's most recent window, and stays behind every window used since.
+    ///
+    /// `isStandard` is false for a sheet, a dialog or a panel. Such a window opens over
+    /// the window in use, so it undoes nothing: that window stays right behind it.
     func noteFocus(
-        pid: pid_t, wid: CGWindowID, isFrontmost: Bool,
+        pid: pid_t, wid: CGWindowID, isFrontmost: Bool, isStandard: Bool = true,
         now: TimeInterval = ProcessInfo.processInfo.systemUptime
     ) {
         guard wid != 0 else { return }
@@ -106,7 +109,7 @@ final class WindowMRUTracker {
         }
         // Back to the window used before the leader: the one glanced at stays the next switch.
         let isReturn = globalOrder.count > 1 && globalOrder[1] == wid
-        if !isReturn { undoPassedThroughWindow(replacedBy: pid, now: now) }
+        if !isReturn, isStandard { undoPassedThroughWindow(replacedBy: pid, now: now) }
         let previousIndex = globalOrder.firstIndex(of: wid)
         promoteWithinApp(pid: pid, wid: wid)
         promoteGlobally(wid)
@@ -143,11 +146,12 @@ final class WindowMRUTracker {
         if globalOrder.count > globalCap { globalOrder.removeLast(globalOrder.count - globalCap) }
     }
 
-    /// Resolve the pid's focused-window CGWindowID via a blocking AX query.
+    /// Resolve the pid's focused window via blocking AX queries: its CGWindowID,
+    /// and whether it is a standard window (see `noteFocus`).
     /// `nonisolated` so callers can run it off the main thread — the AX calls
     /// here can stall for the full messaging timeout if the target app is
     /// unresponsive, which must never happen on the main run loop.
-    nonisolated static func focusedWindowID(pid: pid_t) -> CGWindowID {
+    nonisolated static func focusedWindow(pid: pid_t) -> (wid: CGWindowID, isStandard: Bool) {
         let axApp = AXUIElementCreateApplication(pid)
         // Same budget as `Activator.focusedWindow`. This runs off-main, and
         // 0.05 s lost to apps that answer in 40-55 ms while they activate.
@@ -155,8 +159,19 @@ final class WindowMRUTracker {
         var focused: AnyObject?
         guard AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focused) == .success,
               let focusedVal = focused,
-              CFGetTypeID(focusedVal) == AXUIElementGetTypeID() else { return 0 }
-        return PrivateAPI.cgWindowId(of: focusedVal as! AXUIElement)
+              CFGetTypeID(focusedVal) == AXUIElementGetTypeID() else { return (0, false) }
+        let window = focusedVal as! AXUIElement
+        return (PrivateAPI.cgWindowId(of: window), isStandardWindow(window, timeout: 0.25))
+    }
+
+    /// Whether `window` has the standard-window subrole. False when the app does
+    /// not answer, so an unknown window undoes nothing.
+    nonisolated static func isStandardWindow(_ window: AXUIElement, timeout: Float) -> Bool {
+        // The app element's timeout is not inherited by the window it handed back.
+        AXUIElementSetMessagingTimeout(window, timeout)
+        var subrole: AnyObject?
+        guard AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subrole) == .success else { return false }
+        return subrole as? String == kAXStandardWindowSubrole as String
     }
 
     /// Re-orders `rows` so MRU-known windows come first in MRU order; unknown

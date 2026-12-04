@@ -196,7 +196,7 @@ final class BrowserTabFocusObserver {
     /// The pid's focused window's CGWindowID and AX title (its active tab's title
     /// for a browser). `nonisolated` so it runs off the main thread — the AX reads
     /// can stall for the messaging timeout on an unresponsive app.
-    nonisolated static func focusedWindowInfo(pid: pid_t) -> (wid: CGWindowID, title: String)? {
+    nonisolated static func focusedWindowInfo(pid: pid_t) -> (wid: CGWindowID, title: String, isStandard: Bool)? {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, Self.axTimeout)
         var focused: AnyObject?
@@ -208,6 +208,7 @@ final class BrowserTabFocusObserver {
         // The timeout pinned above is on the app element and is NOT inherited by
         // the window it handed back, so this read carries its own — otherwise it
         // falls back to the multi-second system default.
-        return (wid, Activator.scanTitle(of: window, timeout: Self.axTimeout))
+        let title = Activator.scanTitle(of: window, timeout: Self.axTimeout)
+        return (wid, title, WindowMRUTracker.isStandardWindow(window, timeout: Self.axTimeout))
     }
 }

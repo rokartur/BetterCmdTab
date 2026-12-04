@@ -322,6 +322,34 @@ struct WindowMRUTrackerObservedFocusTests {
         #expect(order(tracker, [11, 12, 20]) == [12, 11, 20])
     }
 
+    @Test("a sheet over the window in use does not undo it")
+    func sheetKeepsItsWindowNext() {
+        let tracker = seeded()
+        // 11 takes focus, and a sheet of the same app opens over it a second later.
+        tracker.noteFocus(pid: 1, wid: 11, isFrontmost: true, now: 100)
+        tracker.noteFocus(pid: 1, wid: 15, isFrontmost: true, isStandard: false, now: 101)
+        #expect(order(tracker, [10, 11, 15, 20]) == [15, 11, 20, 10])
+        // The sheet closes: its window leads again.
+        tracker.noteFocus(pid: 1, wid: 11, isFrontmost: true, now: 110)
+        #expect(order(tracker, [10, 11, 15, 20]) == [11, 15, 20, 10])
+    }
+
+    @Test("a dialog of another app does not undo the window in use")
+    func foreignDialogKeepsTheWindowNext() {
+        let tracker = seeded()
+        tracker.noteFocus(pid: 1, wid: 11, isFrontmost: true, now: 100)
+        tracker.noteFocus(pid: 4, wid: 40, isFrontmost: true, isStandard: false, now: 101)
+        #expect(order(tracker, [10, 11, 20, 40]) == [40, 11, 20, 10])
+    }
+
+    @Test("a sheet passed through goes behind the window used before it")
+    func sheetPassedThrough() {
+        let tracker = seeded()
+        tracker.noteFocus(pid: 1, wid: 15, isFrontmost: true, isStandard: false, now: 100)
+        tracker.noteFocus(pid: 1, wid: 10, isFrontmost: true, now: 101)
+        #expect(order(tracker, [10, 11, 15, 20]) == [10, 20, 15, 11])
+    }
+
     @Test("a focus change in an app that is not frontmost stays behind windows used since")
     func backgroundFocusTakesAppSlot() {
         let tracker = seeded()
