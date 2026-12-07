@@ -113,6 +113,11 @@ final class SwitcherController: SwitcherViewDelegate {
     private var handingOffWindowPick = false
     private var switchSessionKind: SwitchSessionKind = .none
     private var primedApps: [NSRunningApplication] = []
+#if DEBUG
+    /// Event-tap timestamp for the trigger key that opened this switch session.
+    /// Captured before delivery hops to main so it includes main-queue delay.
+    private var pendingSwitchTriggerStartedAt: UInt64?
+#endif
     private var primedIndex: Int = 0
     /// Net number of primed ⌘Tab steps (forward positive, backward negative).
     /// `primedIndex` walks the app list, which is the right model for the
@@ -2070,6 +2075,9 @@ final class SwitcherController: SwitcherViewDelegate {
             _phase = newValue
             if wasIdle != (newValue == .idle) {
                 if newValue == .idle {
+#if DEBUG
+                    pendingSwitchTriggerStartedAt = nil
+#endif
                     secureInputMonitor.stop()
                     heldPress = nil
                     RowLabels.setOffHandLetters([])
@@ -2471,7 +2479,22 @@ final class SwitcherController: SwitcherViewDelegate {
 
     private func handle(_ event: HotkeyTap.Event) {
         noteSteeringActivity(for: event)
+#if DEBUG
+        if phase == .idle, pendingSwitchTriggerStartedAt == nil {
+            switch event {
+            case .nextApp, .prevApp, .nextWindow, .prevWindow:
+                // Carbon fallback events don't carry the event-tap timestamp.
+                pendingSwitchTriggerStartedAt = DispatchTime.now().uptimeNanoseconds
+            default:
+                break
+            }
+        }
+#endif
         switch event {
+#if DEBUG
+        case .switchTriggerStarted(let timestamp):
+            if phase == .idle { pendingSwitchTriggerStartedAt = timestamp }
+#endif
         case .nextApp:
             // Secure-input Carbon parity with the tap's drill branch: while
             // drilled, the trigger chord steps the tab strip — never the app
@@ -4743,7 +4766,14 @@ final class SwitcherController: SwitcherViewDelegate {
             commitTab()
             return
         }
+#if DEBUG
+        let switchTriggerStartedAt = pendingSwitchTriggerStartedAt
+        pendingSwitchTriggerStartedAt = nil
+#endif
         let commitStart = ContinuousClock.now
+#if DEBUG
+        let commitStartedAt = DispatchTime.now().uptimeNanoseconds
+#endif
         let commitInterval = Log.reveal.beginInterval("commit")
         revealTimer?.invalidate()
         revealTimer = nil
@@ -4755,7 +4785,31 @@ final class SwitcherController: SwitcherViewDelegate {
         let commitGeneration = revealGeneration
         let finishDismiss: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.revealGeneration == commitGeneration, self.phase == .idle else { return }
+#if DEBUG
+            guard let targetApp = NSWorkspace.shared.frontmostApplication,
+                  targetApp.processIdentifier != getpid() else {
+                self.panel.dismiss { [weak self] in self?.releaseIdleViews() }
+                return
+            }
+            let targetName = targetApp.localizedName ?? targetApp.bundleIdentifier ?? "pid:\(targetApp.processIdentifier)"
+            let focusReadyAt = DispatchTime.now().uptimeNanoseconds
+            let commitToFocusMs = Double(focusReadyAt - commitStartedAt) / 1_000_000
+            let pressToFocus = switchTriggerStartedAt.map {
+                String(format: "%.1f", Double(focusReadyAt - $0) / 1_000_000)
+            } ?? "n/a"
+            print("[AppSwitch] phase=target-focus-ready mode=debug target=\(targetName) press-to-focus-ms=\(pressToFocus) commit-to-focus-ms=\(String(format: "%.1f", commitToFocusMs))")
+            self.panel.dismiss { [weak self] in
+                self?.releaseIdleViews()
+                let panelHiddenAt = DispatchTime.now().uptimeNanoseconds
+                let commitToHiddenMs = Double(panelHiddenAt - commitStartedAt) / 1_000_000
+                let pressToHidden = switchTriggerStartedAt.map {
+                    String(format: "%.1f", Double(panelHiddenAt - $0) / 1_000_000)
+                } ?? "n/a"
+                print("[AppSwitch] phase=panel-hidden mode=debug target=\(targetName) press-to-hidden-ms=\(pressToHidden) commit-to-hidden-ms=\(String(format: "%.1f", commitToHiddenMs))")
+            }
+#else
             self.panel.dismiss { [weak self] in self?.releaseIdleViews() }
+#endif
         }
         var pendingActivation: (() -> Void)?
 

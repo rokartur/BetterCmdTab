@@ -8,6 +8,10 @@ import os
 /// lifecycle state and owner callbacks are main-actor isolated.
 final class HotkeyTap: @unchecked Sendable {
     enum Event: Sendable {
+#if DEBUG
+        /// Timestamp captured on the event-tap thread for end-to-end switch latency.
+        case switchTriggerStarted(UInt64)
+#endif
         case nextApp
         case prevApp
         /// A bare-Shift or scroll-wheel step, kept apart from the app trigger so
@@ -1389,6 +1393,9 @@ final class HotkeyTap: @unchecked Sendable {
             if appModHeld, let appKey = cfg.appKey, Self.chordKeyMatches(keyCode, appKey),
                switchingNow || Self.triggerChordMatches(flags, configured: cfg.appModifier) {
                 if suppressTrigger { return Unmanaged.passUnretained(event) }
+#if DEBUG
+                if !switchingNow { deliver(.switchTriggerStarted(DispatchTime.now().uptimeNanoseconds)) }
+#endif
                 triggerHandFlag.withLock { $0 = Self.hand(holding: flags) }
                 let dir: Event = shiftHeld ? .prevApp : .nextApp
                 deliver(dir)
@@ -1397,6 +1404,9 @@ final class HotkeyTap: @unchecked Sendable {
             if windowModHeld, let windowKey = cfg.windowKey, Self.chordKeyMatches(keyCode, windowKey),
                switchingNow || Self.triggerChordMatches(flags, configured: cfg.windowModifier) {
                 if suppressTrigger { return Unmanaged.passUnretained(event) }
+#if DEBUG
+                if !switchingNow { deliver(.switchTriggerStarted(DispatchTime.now().uptimeNanoseconds)) }
+#endif
                 triggerHandFlag.withLock { $0 = Self.hand(holding: flags) }
                 let dir: Event = shiftHeld ? .prevWindow : .nextWindow
                 deliver(dir)

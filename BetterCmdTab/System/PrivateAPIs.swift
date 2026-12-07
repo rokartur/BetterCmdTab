@@ -386,9 +386,17 @@ enum PrivateAPI {
     /// menu-bar-correct, cross-Space switch) as the fallback.
     @discardableResult
     static func switchToSpace(ofWindow wid: CGWindowID) -> Bool {
+        guard let targetSpace = space(forWindow: wid) else { return false }
+        return switchToSpace(targetSpace)
+    }
+
+    /// Resolve the single Space containing a window. Shared with the activation
+    /// wait so it can observe the real Space transition instead of relying only
+    /// on `NSWorkspace.activeSpaceDidChangeNotification`.
+    static func space(forWindow wid: CGWindowID) -> UInt64? {
         guard wid != 0,
               let mainConnection = mainConnectionFn,
-              let copySpaces = copySpacesForWindowsFn else { return false }
+              let copySpaces = copySpacesForWindowsFn else { return nil }
 
         let cid = mainConnection()
 
@@ -397,12 +405,11 @@ enum PrivateAPI {
         // 0x7 = current | other | user Spaces — search them all.
         guard let spaces = copySpaces(cid, 0x7, windowList)?.takeRetainedValue(),
               CFArrayGetCount(spaces) > 0,
-              let raw = CFArrayGetValueAtIndex(spaces, 0) else { return false }
+              let raw = CFArrayGetValueAtIndex(spaces, 0) else { return nil }
         let number = Unmanaged<CFNumber>.fromOpaque(raw).takeUnretainedValue()
         var targetSpace: UInt64 = 0
-        guard CFNumberGetValue(number, .sInt64Type, &targetSpace), targetSpace != 0 else { return false }
-
-        return switchToSpace(targetSpace)
+        guard CFNumberGetValue(number, .sInt64Type, &targetSpace), targetSpace != 0 else { return nil }
+        return targetSpace
     }
 
     /// Switch instantly to `targetSpace` (same gesture path and instant feel as

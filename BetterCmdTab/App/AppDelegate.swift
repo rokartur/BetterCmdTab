@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+#if DEBUG
+        print("[AppSwitch] timing active mode=debug")
+#endif
         // Re-enable any native symbolic hotkey a previous run left disabled
         // (crash / SIGKILL / power loss) and arm the crash-restore guard for this
         // session. Done here — before the Accessibility-gated controller boot —
