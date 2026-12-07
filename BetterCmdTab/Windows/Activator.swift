@@ -519,13 +519,13 @@ enum Activator {
             return
         }
 
-        // Jump to the window's Space instantly (no slide) before raising. The
-        // synthetic Dock-swipe lands asynchronously, so focus waits for it.
-        if instantSpace && wid != 0 && PrivateAPI.switchToSpace(ofWindow: wid) {
-            afterSpaceSwitch {
+        // Jump to the window's Space instantly (no slide) before raising. Arm
+        // the Space-change observer before posting the synthetic Dock swipe, or
+        // a fast Space transition can beat the observer and incur the timeout.
+        if instantSpace && wid != 0 && switchSpaceThenActivate(windowID: wid, body: {
                 guard isCurrentActivation(gen) else { return completion() }
                 focusRunning(app: app, window: window, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
-            }
+            }) {
             return
         }
         focusRunning(app: app, window: window, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
@@ -661,13 +661,13 @@ enum Activator {
         }
 
         let wid = resolvedWindowID(cached: cachedWid) { PrivateAPI.cgWindowId(of: window) }
-        guard instantSpace && wid != 0 && PrivateAPI.switchToSpace(ofWindow: wid) else {
-            return focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
-        }
-        afterSpaceSwitch {
+        if instantSpace && wid != 0 && switchSpaceThenActivate(windowID: wid, body: {
             guard isCurrentActivation(gen) else { return completion() }
             focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
+        }) {
+            return
         }
+        focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
     }
 
     @MainActor
@@ -727,16 +727,32 @@ enum Activator {
     }
 
     /// Landing a Space switch focuses that Space's frontmost app, which took focus
-    /// from a raise sent before it (#188). 0.5s bounds a swipe the Dock dropped.
+    /// from a raise sent before it (#188). Observe before posting the swipe so a
+    /// fast transition cannot be missed; the timeout bounds a swipe the Dock dropped.
     @MainActor
-    private static func afterSpaceSwitch(_ body: @escaping @MainActor @Sendable () -> Void) {
+    private static func switchSpaceThenActivate(
+        windowID: CGWindowID,
+        body: @escaping @MainActor @Sendable () -> Void
+    ) -> Bool {
+        let spaceLandingGraceNs: UInt64 = 100_000_000
+        let spaceSwitchWatchdogNs: UInt64 = 500_000_000
         let center = NSWorkspace.shared.notificationCenter
         let pending = OSAllocatedUnfairLock(initialState: true)
-        let runOnce: @MainActor @Sendable () -> Void = {
+        let targetSpace = PrivateAPI.space(forWindow: windowID)
+        let sourceSpace = PrivateAPI.activeSpace()
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+        let runOnce: @MainActor @Sendable (String) -> Void = { result in
             guard pending.withLock({ isPending in
                 defer { isPending = false }
                 return isPending
             }) else { return }
+#if DEBUG
+            let elapsedMs = Double(DispatchTime.now().uptimeNanoseconds - startedAt) / 1_000_000
+            let currentSpace = PrivateAPI.activeSpace().map { String($0) } ?? "unknown"
+            let source = sourceSpace.map { String($0) } ?? "unknown"
+            let target = targetSpace.map { String($0) } ?? "unknown"
+            print(String(format: "[AppSwitch] phase=space-switch-wait result=%@ source=%@ target=%@ current=%@ elapsed=%.1f ms", result, source, target, currentSpace, elapsedMs))
+#endif
             body()
         }
         let observer = center.addObserver(
@@ -744,29 +760,97 @@ enum Activator {
             object: nil,
             queue: .main
         ) { _ in
-            MainActor.assumeIsolated { runOnce() }
+            MainActor.assumeIsolated {
+                if let targetSpace, PrivateAPI.activeSpace() != targetSpace { return }
+                runOnce("notification")
+            }
         }
+
+        guard PrivateAPI.switchToSpace(ofWindow: windowID) else {
+            center.removeObserver(observer)
+            return false
+        }
+
+        func pollForSpaceChange() {
+            guard pending.withLock({ $0 }) else { return }
+            let currentSpace = PrivateAPI.activeSpace()
+            if let targetSpace, currentSpace == targetSpace {
+                runOnce("space-id")
+                return
+            }
+            let elapsed = DispatchTime.now().uptimeNanoseconds - startedAt
+            if let sourceSpace, let currentSpace, currentSpace == sourceSpace, elapsed >= spaceLandingGraceNs {
+                runOnce("no-space-change")
+                return
+            }
+            guard elapsed < spaceSwitchWatchdogNs else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: pollForSpaceChange)
+        }
+        pollForSpaceChange()
+
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             center.removeObserver(observer)
-            runOnce()
+            runOnce("timeout")
         }
+        return true
     }
 
     @MainActor
     static func activateProcess(_ app: NSRunningApplication) {
+#if DEBUG
+        let startedAt = DispatchTime.now().uptimeNanoseconds
+        let isAppSwitch = NSWorkspace.shared.frontmostApplication?.processIdentifier != app.processIdentifier
+#endif
+
         guard #available(macOS 14.0, *) else {
             app.activate(options: [.activateIgnoringOtherApps])
+#if DEBUG
+            if isAppSwitch { logActivationTime(startedAt: startedAt, target: app, path: "legacy") }
+#endif
             return
         }
         // activate(from:) is denied unless the active source yields first; a denied
         // request still lets the AX raise show the window, without key focus (#180).
         if NSApp.isActive {
             NSApp.yieldActivation(to: app)
-            if app.activate(from: .current, options: []) { return }
+            if app.activate(from: .current, options: []) {
+#if DEBUG
+                if isAppSwitch { logActivationTime(startedAt: startedAt, target: app, path: "coordinated") }
+#endif
+                return
+            }
         }
         // Inactive source (primed commit, swipe) or a rejected coordinated request.
         _ = app.activate(options: [])
+#if DEBUG
+        if isAppSwitch { logActivationTime(startedAt: startedAt, target: app, path: "fallback") }
+#endif
     }
+
+#if DEBUG
+    /// Log elapsed time from the activation request until macOS reports the target
+    /// as frontmost.
+    @MainActor
+    private static func logActivationTime(startedAt: UInt64, target: NSRunningApplication, path: String) {
+        let targetPid = target.processIdentifier
+        let targetName = target.localizedName ?? target.bundleIdentifier ?? "pid:\(targetPid)"
+        let deadline = startedAt + 5_000_000_000
+
+        func report() {
+            let now = DispatchTime.now().uptimeNanoseconds
+            if NSWorkspace.shared.frontmostApplication?.processIdentifier == targetPid {
+                let milliseconds = Double(now - startedAt) / 1_000_000
+                print(String(format: "[AppSwitch] phase=activation-request-to-frontmost path=%@ target=%@ elapsed=%.1f ms", path, targetName, milliseconds))
+            } else if now >= deadline {
+                print("[AppSwitch] phase=activation-request-to-frontmost path=\(path) target=\(targetName) frontmost timeout after 5000 ms")
+            } else {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.001, execute: report)
+            }
+        }
+
+        DispatchQueue.main.async(execute: report)
+    }
+#endif
 
     @MainActor
     private static func bringToFront(_ app: NSRunningApplication) {
