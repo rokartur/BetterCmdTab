@@ -764,8 +764,9 @@ enum Activator {
             NSApp.yieldActivation(to: app)
             if app.activate(from: .current, options: []) { return }
         }
-        // Inactive source (primed commit, swipe) or a rejected coordinated request.
-        _ = app.activate(options: [])
+        // Fall back when there is no active source to yield from, or when the
+        // coordinated activation request is rejected.
+        _ = app.activate(options: [.activateIgnoringOtherApps])
     }
 
     @MainActor
