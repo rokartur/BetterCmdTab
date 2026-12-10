@@ -880,13 +880,15 @@ final class HotkeyTap: @unchecked Sendable {
     /// and passes through. ⌃ or ⌥ beyond the switcher's own hold modifier makes it
     /// another tool's chord, such as a remapper layer that turns the letter into an
     /// arrow key; swallowing it here would keep that tool from ever seeing it.
+    /// `reserved` is read last, and only for an a-z letter: the tap passes a lock read.
     static func letterJumpLetter(
-        for typed: Character, optionHeld: Bool, controlHeld: Bool, reserved: Set<Character>
+        for typed: Character, optionHeld: Bool, controlHeld: Bool,
+        reserved: @autoclosure () -> Set<Character>
     ) -> Character? {
         guard !optionHeld, !controlHeld else { return nil }
         let lower = Character(typed.lowercased())
         guard lower.isLetter, let ascii = lower.asciiValue, ascii >= 0x61, ascii <= 0x7A,
-              !reserved.contains(lower) else { return nil }
+              !reserved().contains(lower) else { return nil }
         return lower
     }
 
