@@ -1441,9 +1441,9 @@ enum Activator {
     /// `scanPlacement(of:)` and for the same reason: the timeout set on the
     /// application element is not inherited, so an unpinned title read falls back
     /// to the multi-second system default. The budget is the caller's because the
-    /// only caller left is a background MRU refresh, whose tolerance for a slow
-    /// app is nothing like the reveal path's. Call OFF the main thread; "" when
-    /// the app has no title to give.
+    /// only caller left is a tab commit reading the live title, whose tolerance
+    /// for a slow app is nothing like the reveal path's. Call OFF the main
+    /// thread; "" when the app has no title to give.
     static func scanTitle(of window: AXUIElement, timeout: Float) -> String {
         AXUIElementSetMessagingTimeout(window, timeout)
         defer { AXUIElementSetMessagingTimeout(window, 0) }
