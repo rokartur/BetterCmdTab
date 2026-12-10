@@ -878,7 +878,7 @@ final class SwitcherController: SwitcherViewDelegate {
             self.advanceVerticalOrLinear(by: delta)
         }
         swipeTrigger.onCommit = { [weak self] in
-            self?.commitFromGesture()
+            self?.commit()
         }
         swipeTrigger.setReverseDirection(Preferences.shared.swipeReverseDirection)
         swipeTrigger.setCommitOnRelease(Preferences.shared.swipeCommitOnRelease)
@@ -1049,13 +1049,6 @@ final class SwitcherController: SwitcherViewDelegate {
             // strand stickyOpen=true into the next session.
             if phase == .visible { stickyOpen = true }
         }
-    }
-
-    /// Lifting all fingers off the trackpad commits the gesture-opened switcher
-    /// when "commit on release" is enabled. No-op when nothing is showing.
-    private func commitFromGesture() {
-        guard phase != .idle else { return }
-        commit()
     }
 
     /// "Quick switch" swipe mode: one swipe acts like a quick ⌘Tab
