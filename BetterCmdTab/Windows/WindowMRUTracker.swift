@@ -73,6 +73,19 @@ final class WindowMRUTracker {
         transit = nil
     }
 
+    /// The window found focused when a chord starts (#85). It is where the user is, the
+    /// same as a pick, so nothing undoes it. Its own focus change may never have been
+    /// observed, so it first undoes the leader that change would have undone.
+    func noteChordAnchor(
+        pid: pid_t, wid: CGWindowID, isStandard: Bool,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard wid != 0 else { return }
+        let isReturn = globalOrder.count > 1 && globalOrder[1] == wid
+        if globalOrder.first != wid, !isReturn, isStandard { undoPassedThroughWindow(replacedBy: pid, now: now) }
+        bump(pid: pid, wid: wid)
+    }
+
     /// The window that leads the flat order because it took focus on its own, not
     /// because it was picked in the switcher: when it took the lead, the position it
     /// held before (nil for a window that had none), and whether it was the window
