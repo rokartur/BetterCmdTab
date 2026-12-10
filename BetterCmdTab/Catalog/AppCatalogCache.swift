@@ -482,11 +482,8 @@ final class AppCatalogCache {
             let obs = nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
                 let pid = app.pid
-                // An app that launched `.prohibited` was skipped at launch and never
-                // revisited: a Chromium browser started by a PWA shim
-                // (`--no-startup-window`) turns `.regular` only when its first window
-                // opens. Without an observer its focused-window changes never reach
-                // the window MRU. A no-op for a pid that already has one.
+                // An app that launched `.prohibited` (Chromium started by a PWA shim with
+                // `--no-startup-window`) was skipped at launch; install once it activates.
                 let needsObserver = isActivation && Self.canHaveSwitchableWindows(app)
                 MainActor.assumeIsolated {
                     if needsObserver { self?.installAXObserver(forPid: pid) }
