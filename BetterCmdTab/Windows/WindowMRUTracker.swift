@@ -14,7 +14,8 @@ import CoreGraphics
 final class WindowMRUTracker {
     private var order: [pid_t: [CGWindowID]] = [:]
     /// Flat cross-app window recency, newest first, backing the `.mruWindows`
-    /// sort order. Maintained alongside the per-app `order` map by `bump`.
+    /// sort order. Maintained alongside the per-app `order` map by `bump` and
+    /// `noteFocus`.
     /// Ids of a terminated app are purged by the termination observer;
     /// `globalCap` bounds growth from windows that close while their app
     /// lives (dead ids never match a live row, so they are harmless to rank).
@@ -47,6 +48,7 @@ final class WindowMRUTracker {
                     let deadSet = Set(dead)
                     self.globalOrder.removeAll { deadSet.contains($0) }
                 }
+                if self.transit?.pid == pid { self.transit = nil }
             }
         }
     }
@@ -62,24 +64,107 @@ final class WindowMRUTracker {
         tearDownOnMainActor { stop() }
     }
 
+    /// A window the user picked in the switcher: most recent in its app and overall.
+    /// The window the switcher was opened from stays right behind it, however briefly it led.
     func bump(pid: pid_t, wid: CGWindowID) {
         guard wid != 0 else { return }
+        promoteWithinApp(pid: pid, wid: wid)
+        promoteGlobally(wid)
+        transit = nil
+    }
+
+    /// The window found focused when a chord starts (#85). It is where the user is, the
+    /// same as a pick, so nothing undoes it. Its own focus change may never have been
+    /// observed, so it first undoes the leader that change would have undone.
+    func noteChordAnchor(
+        pid: pid_t, wid: CGWindowID, isStandard: Bool,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard wid != 0 else { return }
+        let isReturn = globalOrder.count > 1 && globalOrder[1] == wid
+        if globalOrder.first != wid, !isReturn, isStandard { undoPassedThroughWindow(replacedBy: pid, now: now) }
+        bump(pid: pid, wid: wid)
+    }
+
+    /// The window that leads the flat order because it took focus on its own, not
+    /// because it was picked in the switcher: when it took the lead, the position it
+    /// held before (nil for a window that had none), and whether it was the window
+    /// right behind the leader, the one the user came from.
+    private var transit: (pid: pid_t, wid: CGWindowID, at: TimeInterval, previousIndex: Int?, isReturn: Bool)?
+    /// A window that led for less than this before another one took focus was passed
+    /// through, not used: the last window an app shows while it comes forward, an app
+    /// that launched or took over when a window closed, a dialog that opened and closed.
+    static let transitWindow: TimeInterval = 3
+
+    /// A focus change the tracker observed. The frontmost app's window becomes the
+    /// most recent one. A window of any other app was not used by the user: it takes
+    /// the place of its app's most recent window, and stays behind every window used since.
+    ///
+    /// `isStandard` is false for a sheet, a dialog or a panel. Such a window opens over
+    /// the window in use, so it undoes nothing: that window stays right behind it.
+    func noteFocus(
+        pid: pid_t, wid: CGWindowID, isFrontmost: Bool, isStandard: Bool = true,
+        now: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) {
+        guard wid != 0 else { return }
+        guard isFrontmost else {
+            let siblings = Set(order[pid] ?? []).subtracting([wid])
+            promoteWithinApp(pid: pid, wid: wid)
+            guard let slot = globalOrder.firstIndex(where: siblings.contains) else { return }
+            if let current = globalOrder.firstIndex(of: wid), current < slot { return }
+            globalOrder.removeAll { $0 == wid }
+            globalOrder.insert(wid, at: slot)
+            return
+        }
+        guard globalOrder.first != wid else {
+            promoteWithinApp(pid: pid, wid: wid)
+            return
+        }
+        // Back to the window used before the leader: the one glanced at stays the next switch.
+        let isReturn = globalOrder.count > 1 && globalOrder[1] == wid
+        if !isReturn, isStandard { undoPassedThroughWindow(replacedBy: pid, now: now) }
+        let previousIndex = globalOrder.firstIndex(of: wid)
+        promoteWithinApp(pid: pid, wid: wid)
+        promoteGlobally(wid)
+        transit = (pid, wid, now, previousIndex, isReturn)
+    }
+
+    /// Undoes the leading window's promotion when a window of `pid` takes focus within
+    /// `transitWindow`: it goes back to the position it held, so the next quick switch
+    /// returns to the window the user came from. A window that had no position goes
+    /// right behind that one. Its place among its app's windows stays.
+    ///
+    /// A leader the user returned to is undone only by a window of its own app: an app
+    /// that comes forward shows its last window before the one the user is after. Moving
+    /// on to another app leaves it ahead of the window glanced at before the return.
+    private func undoPassedThroughWindow(replacedBy pid: pid_t, now: TimeInterval) {
+        guard let transit, now - transit.at < Self.transitWindow,
+              globalOrder.count > 1, globalOrder[0] == transit.wid,
+              transit.pid == pid || !transit.isReturn else { return }
+        globalOrder.removeFirst()
+        globalOrder.insert(transit.wid, at: min(transit.previousIndex ?? 1, globalOrder.count))
+    }
+
+    private func promoteWithinApp(pid: pid_t, wid: CGWindowID) {
         var list = order[pid] ?? []
         list.removeAll { $0 == wid }
         list.insert(wid, at: 0)
         if list.count > perAppCap { list.removeLast(list.count - perAppCap) }
         order[pid] = list
+    }
 
+    private func promoteGlobally(_ wid: CGWindowID) {
         globalOrder.removeAll { $0 == wid }
         globalOrder.insert(wid, at: 0)
         if globalOrder.count > globalCap { globalOrder.removeLast(globalOrder.count - globalCap) }
     }
 
-    /// Resolve the pid's focused-window CGWindowID via a blocking AX query.
+    /// Resolve the pid's focused window via blocking AX queries: its CGWindowID,
+    /// and whether it is a standard window (see `noteFocus`).
     /// `nonisolated` so callers can run it off the main thread — the AX calls
     /// here can stall for the full messaging timeout if the target app is
     /// unresponsive, which must never happen on the main run loop.
-    nonisolated static func focusedWindowID(pid: pid_t) -> CGWindowID {
+    nonisolated static func focusedWindow(pid: pid_t) -> (wid: CGWindowID, isStandard: Bool) {
         let axApp = AXUIElementCreateApplication(pid)
         // Same budget as `Activator.focusedWindow`. This runs off-main, and
         // 0.05 s lost to apps that answer in 40-55 ms while they activate.
@@ -87,8 +172,19 @@ final class WindowMRUTracker {
         var focused: AnyObject?
         guard AXUIElementCopyAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, &focused) == .success,
               let focusedVal = focused,
-              CFGetTypeID(focusedVal) == AXUIElementGetTypeID() else { return 0 }
-        return PrivateAPI.cgWindowId(of: focusedVal as! AXUIElement)
+              CFGetTypeID(focusedVal) == AXUIElementGetTypeID() else { return (0, false) }
+        let window = focusedVal as! AXUIElement
+        return (PrivateAPI.cgWindowId(of: window), isStandardWindow(window, timeout: 0.25))
+    }
+
+    /// Whether `window` has the standard-window subrole. False when the app does
+    /// not answer, so an unknown window undoes nothing.
+    nonisolated static func isStandardWindow(_ window: AXUIElement, timeout: Float) -> Bool {
+        // The app element's timeout is not inherited by the window it handed back.
+        AXUIElementSetMessagingTimeout(window, timeout)
+        var subrole: AnyObject?
+        guard AXUIElementCopyAttributeValue(window, kAXSubroleAttribute as CFString, &subrole) == .success else { return false }
+        return subrole as? String == kAXStandardWindowSubrole as String
     }
 
     /// Re-orders `rows` so MRU-known windows come first in MRU order; unknown

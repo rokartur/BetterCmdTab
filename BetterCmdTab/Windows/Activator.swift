@@ -1389,20 +1389,24 @@ enum Activator {
     private static let axScanTimeout: Float = 0.05
 
     private static let placementAttributes = [
-        kAXTitleAttribute, kAXMinimizedAttribute, kAXPositionAttribute, kAXSizeAttribute,
+        kAXTitleAttribute, kAXMinimizedAttribute, kAXPositionAttribute, kAXSizeAttribute, kAXSubroleAttribute,
     ] as CFArray
 
-    /// The window's title and its bounds for placement, in ONE AX round-trip.
+    /// The window's title, its bounds for placement and whether it is a standard
+    /// window, in ONE AX round-trip.
     ///
-    /// The reveal worker wants both, and the window scan already reads this exact
-    /// set through `AXUIElementCopyMultipleAttributeValues` for the same reason:
+    /// The reveal worker wants all three, and the window scan already reads these
+    /// attributes through `AXUIElementCopyMultipleAttributeValues` for the same reason:
     /// the work is bound by cross-process AX IPC latency, not CPU, so collapsing
     /// reads into one round-trip is the largest latency win available here
-    /// (`WindowEnumerator`, measured ~70% faster end-to-end). Four sequential
+    /// (`WindowEnumerator`, measured ~70% faster end-to-end). Five sequential
     /// reads become one, and the worst case a wedged app can impose drops from
-    /// four messaging timeouts to one. With options 0 a missing attribute comes
+    /// five messaging timeouts to one. With options 0 a missing attribute comes
     /// back as an error placeholder, which the casts treat as absent — same
     /// fallback as separate reads.
+    ///
+    /// `isStandard` is false for a sheet, a dialog or a panel, and when the app does
+    /// not answer (see `WindowMRUTracker.noteChordAnchor`).
     ///
     /// `bounds` is nil for windows that cannot place a panel — minimized, or
     /// zero-sized. A minimized window keeps reporting its pre-minimize AX
@@ -1422,28 +1426,29 @@ enum Activator {
     /// passed here is the switcher's retained `openFocusedWindow`: leaving a 50 ms
     /// cap on it would silently apply to every later AX write a window-management
     /// chord makes to that same window.
-    static func scanPlacement(of window: AXUIElement) -> (title: String, bounds: CGRect?) {
+    static func scanPlacement(of window: AXUIElement) -> (title: String, bounds: CGRect?, isStandard: Bool) {
         AXUIElementSetMessagingTimeout(window, axScanTimeout)
         defer { AXUIElementSetMessagingTimeout(window, 0) }
         var valuesRef: CFArray?
         guard AXUIElementCopyMultipleAttributeValues(window, placementAttributes,
                                                      AXCopyMultipleAttributeOptions(rawValue: 0),
                                                      &valuesRef) == .success,
-              let values = valuesRef as? [AnyObject], values.count == 4 else { return ("", nil) }
+              let values = valuesRef as? [AnyObject], values.count == 5 else { return ("", nil, false) }
         let title = (values[0] as? String) ?? ""
+        let isStandard = values[4] as? String == kAXStandardWindowSubrole as String
         guard (values[1] as? Bool) != true,
               let bounds = WindowEnumerator.frameFromAttributes(values[2], values[3]),
-              !bounds.isEmpty else { return (title, nil) }
-        return (title, bounds)
+              !bounds.isEmpty else { return (title, nil, isStandard) }
+        return (title, bounds, isStandard)
     }
 
     /// AX title of `window`, pinned for `timeout` and released, exactly like
     /// `scanPlacement(of:)` and for the same reason: the timeout set on the
     /// application element is not inherited, so an unpinned title read falls back
     /// to the multi-second system default. The budget is the caller's because the
-    /// only caller left is a background MRU refresh, whose tolerance for a slow
-    /// app is nothing like the reveal path's. Call OFF the main thread; "" when
-    /// the app has no title to give.
+    /// only caller left is a tab commit reading the live title, whose tolerance
+    /// for a slow app is nothing like the reveal path's. Call OFF the main
+    /// thread; "" when the app has no title to give.
     static func scanTitle(of window: AXUIElement, timeout: Float) -> String {
         AXUIElementSetMessagingTimeout(window, timeout)
         defer { AXUIElementSetMessagingTimeout(window, 0) }

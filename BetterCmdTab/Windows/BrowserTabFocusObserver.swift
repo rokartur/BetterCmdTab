@@ -193,10 +193,11 @@ final class BrowserTabFocusObserver {
     /// nothing on the reveal path waits on it.
     private nonisolated static let axTimeout: Float = 0.25
 
-    /// The pid's focused window's CGWindowID and AX title (its active tab's title
-    /// for a browser). `nonisolated` so it runs off the main thread — the AX reads
-    /// can stall for the messaging timeout on an unresponsive app.
-    nonisolated static func focusedWindowInfo(pid: pid_t) -> (wid: CGWindowID, title: String)? {
+    /// The pid's focused window's CGWindowID, its AX title (its active tab's title
+    /// for a browser) and whether it is a standard window. `nonisolated` so it
+    /// runs off the main thread — the AX reads can stall for the messaging
+    /// timeout on an unresponsive app.
+    nonisolated static func focusedWindowInfo(pid: pid_t) -> (wid: CGWindowID, title: String, isStandard: Bool)? {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, Self.axTimeout)
         var focused: AnyObject?
@@ -208,6 +209,14 @@ final class BrowserTabFocusObserver {
         // The timeout pinned above is on the app element and is NOT inherited by
         // the window it handed back, so this read carries its own — otherwise it
         // falls back to the multi-second system default.
-        return (wid, Activator.scanTitle(of: window, timeout: Self.axTimeout))
+        AXUIElementSetMessagingTimeout(window, Self.axTimeout)
+        // Title and subrole in one round-trip: a title change, the loudest
+        // notification, pays nothing for the subrole only a focus change uses.
+        var valuesRef: CFArray?
+        guard AXUIElementCopyMultipleAttributeValues(window, [kAXTitleAttribute, kAXSubroleAttribute] as CFArray,
+                                                     AXCopyMultipleAttributeOptions(rawValue: 0),
+                                                     &valuesRef) == .success,
+              let values = valuesRef as? [AnyObject], values.count == 2 else { return (wid, "", false) }
+        return (wid, values[0] as? String ?? "", values[1] as? String == kAXStandardWindowSubrole as String)
     }
 }
