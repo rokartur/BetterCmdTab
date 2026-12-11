@@ -606,9 +606,9 @@ enum PrivateAPI {
         return setErr == .success && postErr == .success
     }
 
-    /// A 0xf8-byte SkyLight event record addressed to `wid`.
+    /// SkyLight can read past the declared 0xf8-byte record length.
     static func eventRecord(type: UInt8, flags: UInt8, wid: CGWindowID) -> [UInt8] {
-        var bytes = [UInt8](repeating: 0, count: 0xf8)
+        var bytes = [UInt8](repeating: 0, count: 0x100)
         bytes[0x04] = 0xf8
         bytes[0x08] = type
         bytes[0x3a] = flags
@@ -618,7 +618,13 @@ enum PrivateAPI {
 
     static func makeKeyRecord(type: UInt8, wid: CGWindowID) -> [UInt8] {
         var record = eventRecord(type: type, flags: 0x10, wid: wid)
-        for i in 0x20..<0x30 { record[i] = 0xff }
+        // Qt can crash on NaN click coordinates. Keep both the screen- and
+        // window-relative points well outside the window and its resize area.
+        let offContentPoint = CGPoint(x: 300_000, y: 300_000)
+        withUnsafeBytes(of: offContentPoint) { pointBytes in
+            record.replaceSubrange(0x10..<0x20, with: pointBytes)
+            record.replaceSubrange(0x20..<0x30, with: pointBytes)
+        }
         return record
     }
 }
