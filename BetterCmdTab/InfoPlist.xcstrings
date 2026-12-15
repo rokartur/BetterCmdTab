@@ -46,6 +46,12 @@
             "value" : "Настройки BetterCmdTab"
           }
         },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Параметри BetterCmdTab"
+          }
+        },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
@@ -97,6 +103,12 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "BetterCmdTab получает список вкладок в браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) и переключается между ними, когда вы раскрываете строку."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BetterCmdTab отримує список вкладок у браузерах (Safari, Chrome, Arc, Brave, Edge, Vivaldi) і перемикається між ними, коли ви розгортаєте рядок."
           }
         },
         "zh-Hans" : {
