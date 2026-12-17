@@ -853,6 +853,17 @@ enum WindowEnumerator {
         }.map { $0.info }
     }
 
+    /// Document editors can expose a file reference on the tab itself.
+    /// Keep paths out of the strip and never infer identity from sibling order.
+    static func tabTitle(_ title: String?, document: String?, filename: String?) -> String {
+        if let title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return title }
+        if let filename, !filename.isEmpty { return (filename as NSString).lastPathComponent }
+        guard let document else { return "" }
+        if document.hasPrefix("/") { return (document as NSString).lastPathComponent }
+        guard let url = URL(string: document), url.isFileURL else { return "" }
+        return url.lastPathComponent
+    }
+
     /// Fetch a tab group's `AXTab` children with their titles, ordered the way
     /// the user sees them: left to right on screen. `AXTabs` reports the tab
     /// group's internal order, which stops matching the tab bar as soon as tabs
@@ -865,21 +876,22 @@ enum WindowEnumerator {
     /// thread: the drill-in reads a cached order, and the background scan pays
     /// it via `orderedTabWindows`.
     static func orderedTabs(_ tabs: [AXUIElement]) -> (tabs: [AXUIElement], titles: [String]) {
-        let attrs = [kAXTitleAttribute, kAXPositionAttribute] as CFArray
+        let attrs = [kAXTitleAttribute, kAXPositionAttribute, kAXDocumentAttribute, kAXFilenameAttribute] as CFArray
         var entries: [(tab: AXUIElement, title: String, origin: CGFloat?, offset: Int)] = []
         entries.reserveCapacity(tabs.count)
         for (offset, tab) in tabs.enumerated() {
             AXUIElementSetMessagingTimeout(tab, Self.confirmedTimeout)
             var valuesRef: CFArray?
             guard AXUIElementCopyMultipleAttributeValues(tab, attrs, AXCopyMultipleAttributeOptions(rawValue: 0), &valuesRef) == .success,
-                  let values = valuesRef as? [AnyObject], values.count == 2 else {
+                  let values = valuesRef as? [AnyObject], values.count == 4 else {
                 entries.append((tab, "", nil, offset))
                 continue
             }
             var point = CGPoint.zero
             let hasOrigin = CFGetTypeID(values[1]) == AXValueGetTypeID()
                 && AXValueGetValue(values[1] as! AXValue, .cgPoint, &point)
-            entries.append((tab, (values[0] as? String) ?? "", hasOrigin ? point.x : nil, offset))
+            let title = tabTitle(values[0] as? String, document: values[2] as? String, filename: values[3] as? String)
+            entries.append((tab, title, hasOrigin ? point.x : nil, offset))
         }
         // A tab bar that reports no positions (or only some) keeps the AX order
         // rather than shuffling half the strip against a missing coordinate.
