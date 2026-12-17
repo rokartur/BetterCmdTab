@@ -7,6 +7,14 @@ import Testing
 @Suite("WindowEnumerator")
 struct WindowEnumeratorTests {
 
+    @Test func recoverMissingSpaceWindowOnlyWhileBothIDsAgree() {
+        #expect(WindowEnumerator.canRecover(42, expected: [42], covered: [], liveID: 42))
+        #expect(!WindowEnumerator.canRecover(42, expected: [], covered: [], liveID: 42))
+        #expect(!WindowEnumerator.canRecover(42, expected: [42], covered: [42], liveID: 42))
+        #expect(!WindowEnumerator.canRecover(42, expected: [42], covered: [], liveID: 0))
+        #expect(!WindowEnumerator.canRecover(42, expected: [42], covered: [], liveID: 43))
+    }
+
     // MARK: - cgWindowBucket
 
     @Test("layer 0, opaque, large enough -> normal")
