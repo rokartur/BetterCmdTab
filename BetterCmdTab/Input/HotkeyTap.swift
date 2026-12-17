@@ -1037,8 +1037,13 @@ final class HotkeyTap: @unchecked Sendable {
         // Failure branches are logged inside currentOrFallbackLayoutData();
         // keep the previous cache (possibly nil) rather than clearing it.
         guard let data = KeyboardLayout.currentOrFallbackLayoutData() else { return }
+        setKeyboardLayout(data, latin: KeyboardLayout.asciiCapableLayoutData())
+    }
+
+    @MainActor
+    func setKeyboardLayout(_ data: Data, latin: Data?) {
         layoutData.withLock { $0 = data }
-        latinLayoutData.withLock { $0 = KeyboardLayout.asciiCapableLayoutData() }
+        latinLayoutData.withLock { $0 = latin }
         // Reserved letters are layout-dependent (a bound keycode maps to a
         // different letter per layout) — re-derive them on every layout change.
         recomputeReservedLetters()

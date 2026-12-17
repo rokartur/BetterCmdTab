@@ -45,3 +45,32 @@ struct KeyboardRoutingTests {
         #expect(received == ["app", "window", "app", "window"])
     }
 }
+
+extension KeyboardRoutingTests {
+    private func openPanel() throws -> HotkeyTap {
+        let tap = HotkeyTap()
+        let layout = try #require(KeyboardLayout.englishLayoutData())
+        tap.setKeyboardLayout(layout, latin: layout)
+        tap.setSwitching(true)
+        tap.setPanelPresented(true)
+        return tap
+    }
+
+    @Test func commandHeldRoutesHintAndSlashToPanel() async throws {
+        let tap = try openPanel()
+        var received: [Character] = []
+        tap.onEvent = { event in
+            switch event {
+            case .letterInput(let letter): received.append(letter)
+            case .toggleSearch: received.append("/")
+            default: Issue.record("Unexpected \(event)")
+            }
+        }
+        let hint = try key(0)
+        let slash = try key(44)
+        #expect(tap.handle(type: .keyDown, event: hint) == nil)
+        #expect(tap.handle(type: .keyDown, event: slash) == nil)
+        await drainEvents(for: tap)
+        #expect(received == ["a", "/"])
+    }
+}
