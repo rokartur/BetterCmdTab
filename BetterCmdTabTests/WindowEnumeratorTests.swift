@@ -7,6 +7,15 @@ import Testing
 @Suite("WindowEnumerator")
 struct WindowEnumeratorTests {
 
+    @Test("Document tabs preserve titles and fall back to file names only")
+    func documentTabTitles() {
+        let file = "file:///Users/example/My%20Design.af"
+        #expect(WindowEnumerator.tabTitle("Edited", document: file, filename: nil) == "Edited")
+        #expect(WindowEnumerator.tabTitle(nil, document: file, filename: nil) == "My Design.af")
+        #expect(WindowEnumerator.tabTitle(" ", document: nil, filename: "/tmp/Logo.af") == "Logo.af")
+        #expect(WindowEnumerator.tabTitle(nil, document: "https://example.org/private", filename: nil).isEmpty)
+    }
+
     // MARK: - cgWindowBucket
 
     @Test("layer 0, opaque, large enough -> normal")
