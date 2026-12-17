@@ -495,3 +495,13 @@ struct ScrollStepMappingTests {
         #expect(delta(HotkeyTap.scrollStep(delta: 1, reverse: true)) == 1)
     }
 }
+
+@Suite("Instant Space switch")
+struct SpaceSwitchWaitTests {
+    @Test func gracePeriodEndsOnlyAtSourceOrDestination() {
+        #expect(Activator.canFinishSpaceWait(current: 1, source: 1, target: 3))
+        #expect(Activator.canFinishSpaceWait(current: 3, source: 1, target: 3))
+        #expect(!Activator.canFinishSpaceWait(current: 2, source: 1, target: 3))
+        #expect(!Activator.canFinishSpaceWait(current: nil, source: 1, target: 3))
+    }
+}

@@ -366,33 +366,7 @@ enum PrivateAPI {
         return missing
     }
 
-    /// Switch instantly — no slide animation — to the Space that contains
-    /// `wid`, by synthesizing a horizontal Dock-swipe gesture: the same input
-    /// path a three-finger trackpad swipe drives.
-    ///
-    /// We used to call `CGSManagedDisplaySetCurrentSpace`, which sets the
-    /// current Space directly but skips the WindowServer's space-transition
-    /// machinery. Leaving a *full-screen* Space that way left the destination
-    /// regular Space with no menu bar (the Apple menu and app menus never came
-    /// back). Driving the legitimate gesture path keeps the menu bar correct; a
-    /// near-zero progress with a high velocity collapses the slide to nothing so
-    /// it still reads as instant.
-    ///
-    /// Returns true only when it actually posted a switch gesture — the caller
-    /// then skips its own cross-Space `raiseWindow`, whose `_SLPS…` raise can
-    /// win the race against the gesture and animate-switch past the target.
-    /// Returns false when already on the target Space or when it can't be
-    /// resolved, leaving the caller's normal raise (an animated, but
-    /// menu-bar-correct, cross-Space switch) as the fallback.
-    @discardableResult
-    static func switchToSpace(ofWindow wid: CGWindowID) -> Bool {
-        guard let targetSpace = space(forWindow: wid) else { return false }
-        return switchToSpace(targetSpace)
-    }
-
-    /// Resolve the single Space containing a window. Shared with the activation
-    /// wait so it can observe the real Space transition instead of relying only
-    /// on `NSWorkspace.activeSpaceDidChangeNotification`.
+    /// Resolve the destination once for both the swipe and its completion check.
     static func space(forWindow wid: CGWindowID) -> UInt64? {
         guard wid != 0,
               let mainConnection = mainConnectionFn,
@@ -412,10 +386,8 @@ enum PrivateAPI {
         return targetSpace
     }
 
-    /// Switch instantly to `targetSpace` (same gesture path and instant feel as
-    /// `switchToSpace(ofWindow:)`), driven by a known Space id rather than a
-    /// window — for callers that already resolved the destination Space.
-    ///
+    /// Use a Dock gesture so leaving full screen restores the menu bar.
+    /// CGSManagedDisplaySetCurrentSpace skipped that transition.
     /// A synthetic swipe moves whichever display owns the focused Space, so the
     /// step count is anchored there. Returns false when already on `targetSpace`,
     /// when it sits on another display (nil delta — the caller's SLPS raise
