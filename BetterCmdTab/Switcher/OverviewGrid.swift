@@ -173,7 +173,7 @@ final class OverviewGrid: NSObject, NSSearchFieldDelegate {
             Activator.activate(row, instantSpace: Preferences.shared.instantSpaceSwitch) {}
         case .close: Activator.closeWindow(row)
         case .minimize: Activator.minimizeWindow(row)
-        case .quit: Activator.quitApp(row)
+        case .quit: _ = Activator.quitApp(row, force: false)
         case .left: arrange(.tileLeftHalf)
         case .right: arrange(.tileRightHalf)
         case .top: arrange(.tileTopHalf)
