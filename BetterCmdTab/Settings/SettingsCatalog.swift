@@ -48,6 +48,7 @@ enum SettingsAnchor {
     // Contents — what the panel lists.
     static let contents = "contents.contents"
     static let startingSelection = "contents.startingSelection"
+    static let windowlessApps = "contents.windowlessApps"
     static let launchedApps = "contents.launchedApps"
     static let windowShelf = "contents.windowShelf"
     static let handoff = "contents.handoff"
@@ -132,6 +133,7 @@ enum SearchID {
     static let instantSpace = "contents.instantSpace"
     static let sortOrder = "contents.sortOrder"
     static let initialSelection = "contents.initialSelection"
+    static let activateWithoutReopening = "contents.activateWithoutReopening"
     static let launchedAppsNearTop = "contents.launchedAppsNearTop"
     static let showRecentlyClosed = "contents.showRecentlyClosed"
     static let recentlyClosedLimit = "contents.recentlyClosedLimit"
@@ -472,6 +474,8 @@ enum SettingsCatalog {
              String(localized: "Sort order"), ["sort", "order", "mru", "most recent", "alphabetical", "launch order", "windows", "window recency", "dock", "dock order"]),
         item(SearchID.initialSelection, .contents, SettingsAnchor.startingSelection, String(localized: "Contents"), String(localized: "Starting selection"),
              String(localized: "First ⌘Tab selects"), ["initial selection", "first", "middle", "center", "next app", "start", "selects"]),
+        item(SearchID.activateWithoutReopening, .contents, SettingsAnchor.windowlessApps, String(localized: "Contents"), String(localized: "Apps without windows"),
+             String(localized: "Switch without opening a window"), ["windowless", "no windows", "reopen", "activate", "new window"]),
         item(SearchID.launchedAppsNearTop, .contents, SettingsAnchor.launchedApps, String(localized: "Contents"), String(localized: "Newly launched apps"),
              String(localized: "List new apps near the top"), ["launch", "launched", "new app", "background", "bottom", "top", "order", "mru"]),
         item(SearchID.showRecentlyClosed, .contents, SettingsAnchor.contents, String(localized: "Contents"), String(localized: "Contents"),

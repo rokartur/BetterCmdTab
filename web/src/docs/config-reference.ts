@@ -90,6 +90,7 @@ const sections: { title: string; keys: string[] }[] = [
     keys: [
       "sortOrder",
       "initialSelection",
+      "activateWithoutReopening",
       "launchedAppsNearTop",
       "spaceScope",
       "instantSpaceSwitch",
@@ -278,6 +279,7 @@ const defaults: Record<string, string> = {
   hoverShowQuit: "true",
   initialSelection: '"nextApp"',
   instantSpaceSwitch: "false",
+  activateWithoutReopening: "false",
   launchedAppsNearTop: "false",
   layoutMode: '"iconDock"',
   letterChainTimeoutMs: "1000",

@@ -837,6 +837,59 @@
         }
       }
     },
+    "Activate the app without asking it to reopen. Some apps may still open a window." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktiviere die App, ohne sie zum erneuten Öffnen aufzufordern. Manche Apps öffnen trotzdem ein Fenster."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa la app sin pedirle que vuelva a abrirse. Algunas apps pueden abrir una ventana de todos modos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active l’app sans lui demander de se rouvrir. Certaines apps peuvent tout de même ouvrir une fenêtre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再オープンを要求せずにアプリをアクティブにします。アプリによってはウインドウが開く場合があります。"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktywuj aplikację bez żądania ponownego otwarcia. Niektóre aplikacje mogą mimo to otworzyć okno."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активировать приложение без запроса на повторное открытие. Некоторые приложения всё равно могут открыть окно."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Активувати програму без запиту на повторне відкриття. Деякі програми все одно можуть відкрити вікно."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "激活应用时不请求重新打开。某些应用仍可能打开窗口。"
+          }
+        }
+      }
+    },
     "Adaptive preview width" : {
       "localizations" : {
         "de" : {
@@ -2082,6 +2135,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "保持可见的应用：%lld。"
+          }
+        }
+      }
+    },
+    "Apps without windows" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps ohne Fenster"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps sin ventanas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps sans fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウのないアプリ"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikacje bez okien"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложения без окон"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Програми без вікон"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有窗口的应用"
           }
         }
       }
@@ -23381,6 +23487,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用鼠标滚动切换"
+          }
+        }
+      }
+    },
+    "Switch without opening a window" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wechseln, ohne ein Fenster zu öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar sin abrir una ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basculer sans ouvrir de fenêtre"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを開かずに切り替える"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełączaj bez otwierania okna"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключаться без открытия окна"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемикатися без відкриття вікна"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换时不打开窗口"
           }
         }
       }
