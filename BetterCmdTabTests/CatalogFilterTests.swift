@@ -151,7 +151,8 @@ struct CatalogFilterTests {
         onScreen: Bool,
         minimized: Bool = false,
         tabSibling: Bool = false,
-        hasTitle: Bool = false
+        title: String = "",
+        bundleID: String? = nil
     ) -> CatalogFilter.PhantomWindowCandidate {
         CatalogFilter.PhantomWindowCandidate(
             offset: offset,
@@ -160,8 +161,27 @@ struct CatalogFilterTests {
             onScreen: onScreen,
             isMinimized: minimized,
             isTabSibling: tabSibling,
-            hasTitle: hasTitle
+            hasPhantomTitle: CatalogFilter.isPhantomTitle(title, bundleID: bundleID)
         )
+    }
+
+    @Test("Only spaceless Grok Bot overlays disappear beside the main window")
+    func grokBotOverlays() {
+        let grok = "com.anysphere.sand"
+        let rows = [
+            win(0, 7, 100, onScreen: true, title: "Grok Bot", bundleID: grok),
+            win(1, 7, 101, onScreen: false, title: "Grok Bot Point and Chat", bundleID: grok),
+            win(2, 7, 102, onScreen: false, title: "Sand", bundleID: grok),
+            win(3, 7, 103, onScreen: false, title: "Sand", bundleID: grok),
+            win(4, 7, 104, onScreen: false, title: "Sand", bundleID: grok),
+            win(5, 7, 105, onScreen: false, minimized: true, title: "Sand", bundleID: grok),
+            win(6, 8, 106, onScreen: true),
+            win(7, 8, 107, onScreen: false, title: "Sand", bundleID: "com.example.editor"),
+        ]
+        let drop = CatalogFilter.phantomWindowOffsets(
+            windowRows: rows, resolvedCandidateWids: [104], spacelessWids: [101, 102, 103, 105, 107]
+        )
+        #expect(drop == [1, 2, 3])
     }
 
     @Test("phantom dropped when its app has an on-screen sibling")
@@ -176,8 +196,8 @@ struct CatalogFilterTests {
 
     @Test("Stage Manager keeps titled spaceless windows")
     func stageManagerWindowsKept() {
-        let rows = (0..<4).map { win($0, 7, CGWindowID(100 + $0), onScreen: true, hasTitle: true) }
-            + (4..<10).map { win($0, 7, CGWindowID(100 + $0), onScreen: false, hasTitle: true) }
+        let rows = (0..<4).map { win($0, 7, CGWindowID(100 + $0), onScreen: true, title: "Document") }
+            + (4..<10).map { win($0, 7, CGWindowID(100 + $0), onScreen: false, title: "Document") }
             + [win(10, 7, 999, onScreen: false)]
         let drop = CatalogFilter.phantomWindowOffsets(
             windowRows: rows,

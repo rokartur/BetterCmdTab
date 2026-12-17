@@ -476,7 +476,15 @@ enum CatalogFilter {
         let onScreen: Bool
         let isMinimized: Bool
         let isTabSibling: Bool
-        let hasTitle: Bool
+        let hasPhantomTitle: Bool
+    }
+
+    // Grok Bot keeps three titled overlays below the Dock level. Only read
+    // the bundle ID for those titles, and still require the usual Space checks.
+    static func isPhantomTitle(_ title: String, bundleID: @autoclosure () -> String?) -> Bool {
+        if title.isEmpty { return true }
+        guard title == "Sand" || title == "Grok Bot Point and Chat" else { return false }
+        return bundleID() == "com.anysphere.sand"
     }
 
     /// Drop "phantom" windows: real CGWindow-backed rows that WindowServer
@@ -499,10 +507,8 @@ enum CatalogFilter {
     ///      tabs surfaced as their own rows ("expand tabs as windows",
     ///      `isTabSibling`) are never candidates either: a tabbed-away window is
     ///      spaceless exactly like the Electron helper, but the user asked for it.
-    ///   3. Titled windows are never candidates. Stage Manager can order real
-    ///      windows out and make them spaceless; the hidden Electron helpers this
-    ///      filter targets have no AX title. Titled overlays are filtered earlier
-    ///      by their non-switchable WindowServer level.
+    ///   3. Stage Manager can make real windows spaceless. Keep titled
+    ///      windows except for Grok Bot's known overlay titles.
     ///   4. A spaceless window is dropped only when its app *also* has a window
     ///      that occupies a Space (on-screen, or a sibling that resolved). A
     ///      phantom always coexists with the app's real window, so this still
@@ -528,7 +534,7 @@ enum CatalogFilter {
                 onScreen: spaces.onScreen.contains(row.cgWindowID),
                 isMinimized: row.isMinimized,
                 isTabSibling: row.isTabSibling,
-                hasTitle: !row.windowTitle.isEmpty
+                hasPhantomTitle: isPhantomTitle(row.windowTitle, bundleID: row.bundleIdentifier)
             )
         }
         let dropOffsets = phantomWindowOffsets(
@@ -543,10 +549,10 @@ enum CatalogFilter {
     /// Pure index-level core of `filterPhantomWindows`, split out so it can be
     /// unit-tested without CGS calls or `SwitcherRow`/AX. `windowRows` is every
     /// window-bearing row (offset, owning pid, wid, on-screen flag, minimized
-    /// flag, tab-sibling flag, title presence); `resolvedCandidateWids` is the
+    /// flag, tab-sibling flag, phantom title match); `resolvedCandidateWids` is the
     /// set of wids that resolved to a Space; `spacelessWids` is the set
     /// WindowServer positively reports as belonging to no Space. Returns the
-    /// offsets to drop: untitled, non-minimized, non-tab, confirmed-spaceless
+    /// offsets to drop: helper-titled, non-minimized, non-tab, confirmed-spaceless
     /// windows whose app also has a window occupying a Space (so a real window
     /// exists and this one is the never-shown helper).
     static func phantomWindowOffsets(
@@ -564,7 +570,8 @@ enum CatalogFilter {
         for candidate in windowRows
         where !candidate.isMinimized
             && !candidate.isTabSibling
-            && !candidate.hasTitle
+            && !candidate.onScreen
+            && candidate.hasPhantomTitle
             && spacelessWids.contains(candidate.wid)
             && pidsOccupyingSpace.contains(candidate.pid) {
             drop.insert(candidate.offset)
