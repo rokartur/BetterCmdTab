@@ -74,3 +74,26 @@ extension KeyboardRoutingTests {
         #expect(received == ["a", "/"])
     }
 }
+
+extension KeyboardRoutingTests {
+    @Test func arrowAndVimRepeatsStepOncePerKeyDown() async throws {
+        let tap = try openPanel()
+        tap.setVimNavigationEnabled(true)
+        var steps: [Int] = []
+        tap.onEvent = { event in
+            switch event {
+            case .nextRow: steps.append(1)
+            case .prevRow: steps.append(-1)
+            default: Issue.record("Unexpected \(event)")
+            }
+        }
+        for code: CGKeyCode in [125, 126, 38, 40] { // Down, Up, J, K
+            let event = try key(code)
+            #expect(tap.handle(type: .keyDown, event: event) == nil)
+            event.setIntegerValueField(.keyboardEventAutorepeat, value: 1)
+            #expect(tap.handle(type: .keyDown, event: event) == nil)
+        }
+        await drainEvents(for: tap)
+        #expect(steps == [1, 1, -1, -1, 1, 1, -1, -1])
+    }
+}
