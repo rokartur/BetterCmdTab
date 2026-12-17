@@ -63,8 +63,10 @@ struct AdaptivePreviewLayoutTests {
     }
 
     @Test func previewLabelBandReservesSelectionInset() {
-        let m = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview)
-        #expect(m.previewLabelArea - m.previewSelectionInset >= m.previewIconSize)
+        // At Extra Small the title row needs all 25 pt, plus 5 pt for the plate.
+        let m = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview, fontScale: 0.7)
+        #expect(m.previewSelectionInset == 5)
+        #expect(m.previewLabelArea - m.previewSelectionInset == 25)
         let hidden = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview, showWindowTitles: false)
         #expect(hidden.previewLabelArea == 0)
     }
