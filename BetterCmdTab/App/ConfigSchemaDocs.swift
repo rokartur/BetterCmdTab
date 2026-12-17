@@ -498,7 +498,7 @@ enum ConfigSchemaDocs {
             "integer", "Internal counter for allocating scoped-shortcut ids. Never decreases, so a removed id is never reused. Don't edit."),
 
         // Windows
-        "cycleTileWidths": ConfigSettingDoc("boolean", "Repeating the tile-left/right shortcut cycles the window through half → two-thirds → one-third width."),
+        "cycleTileWidths": ConfigSettingDoc("boolean", "Repeat a half-screen shortcut to cycle through ½ → ⅔ → ⅓ of the screen width or height."),
 
         // Feedback & menu bar
         "hideMenuBarIcon": ConfigSettingDoc("boolean", "Hide the menu-bar icon."),

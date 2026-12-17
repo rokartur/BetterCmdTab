@@ -83,7 +83,7 @@ final class ShortcutsSettingsViewController: SettingsTabViewController {
         addRow(
             to: arrange,
             title: String(localized: "Cycle tile widths"),
-            subtitle: String(localized: "Press Tile left / Tile right again to step the window through ½ → ⅔ → ⅓ of the screen on that side."),
+            subtitle: String(localized: "Repeat a half-screen shortcut to cycle through ½ → ⅔ → ⅓ of the screen width or height."),
             accessory: cycleWidthsSwitch,
             searchItemID: SearchID.cycleTileWidths
         )

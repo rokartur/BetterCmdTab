@@ -152,7 +152,7 @@
       "type" : "boolean"
     },
     "cycleTileWidths" : {
-      "description" : "Repeating the tile-left\/right shortcut cycles the window through half → two-thirds → one-third width.",
+      "description" : "Repeat a half-screen shortcut to cycle through ½ → ⅔ → ⅓ of the screen width or height.",
       "type" : "boolean"
     },
     "directActivationBindings" : {

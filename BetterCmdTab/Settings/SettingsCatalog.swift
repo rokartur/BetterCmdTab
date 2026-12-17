@@ -413,7 +413,7 @@ enum SettingsCatalog {
              String(localized: "Arrange the focused window"),
              ["window management", "tile", "maximize", "center", "snap", "halves", "arrange", "rebind", "highlighted"]),
         item(SearchID.cycleTileWidths, .windowShortcuts, SettingsAnchor.windowArrange, String(localized: "Window Shortcuts"), String(localized: "Arrange window"),
-             String(localized: "Cycle tile widths"), ["tile", "cycle", "width", "halves", "thirds", "two thirds", "resize"]),
+             String(localized: "Cycle tile widths"), ["tile", "cycle", "width", "height", "halves", "thirds", "two thirds", "resize"]),
         // Window Shortcuts · All windows
         item(SearchID.hideAllWindows, .windowShortcuts, SettingsAnchor.windowAll, String(localized: "Window Shortcuts"), String(localized: "All windows"),
              String(localized: "Hide all windows"), ["hide all", "desktop", "show desktop", "clear screen", "minimize all"]),

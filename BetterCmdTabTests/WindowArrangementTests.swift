@@ -79,14 +79,31 @@ struct WindowArrangementTests {
         #expect(top.union(bottom) == secondary)
     }
 
-    @Test func onlyLeftAndRightHalvesCycleWidths() {
+    @Test func onlyHalvesCycle() {
         #expect(WindowArrangement.tileLeftHalf.cyclingSide == .left)
         #expect(WindowArrangement.tileRightHalf.cyclingSide == .right)
+        #expect(WindowArrangement.tileTopHalf.cyclingSide == .top)
+        #expect(WindowArrangement.tileBottomHalf.cyclingSide == .bottom)
         let others: [WindowArrangement] = [
-            .tileTopHalf, .tileBottomHalf, .tileTopLeft, .tileTopRight, .tileBottomLeft, .tileBottomRight, .maximize, .center,
+            .tileTopLeft, .tileTopRight, .tileBottomLeft, .tileBottomRight, .maximize, .center,
         ]
         for arrangement in others {
             #expect(arrangement.cyclingSide == nil)
+        }
+    }
+
+    @MainActor
+    @Test func verticalCycleKeepsTheChosenEdgeFixed() {
+        TileCycler.reset()
+        defer { TileCycler.reset() }
+        let visible = CGRect(x: -900, y: 30, width: 900, height: 1500)
+        for side in [WindowArrangement.TileSide.top, .bottom] {
+            for height: CGFloat in [750, 1000, 500, 750] {
+                let fraction = TileCycler.nextFraction(windowId: 7, side: side)
+                let tile = WindowArrangement.tileFrame(side: side, fraction: fraction, visibleFrame: visible)
+                let y = side == .top ? visible.maxY - height : visible.minY
+                #expect(tile == CGRect(x: visible.minX, y: y, width: visible.width, height: height))
+            }
         }
     }
 
