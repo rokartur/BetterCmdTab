@@ -299,6 +299,13 @@ enum WindowEnumerator {
         expectedCGWindowIDs.subtracting(coveredWids)
     }
 
+    // AX can omit other-Space windows whose token is beyond the bounded sweep (#346).
+    // Only reuse a reference while both WindowServer and AX still identify the same window.
+    static func canRecover(_ wid: CGWindowID, expected: Set<CGWindowID>, covered: Set<CGWindowID>,
+                           liveID: @autoclosure () -> CGWindowID) -> Bool {
+        wid != 0 && expected.contains(wid) && !covered.contains(wid) && liveID() == wid
+    }
+
     /// Full per-pid window enumeration. Returns the windows plus the
     /// `uncoverableWids` the caller should memoize (keyed on this same
     /// `expectedCGWindowIDs`) to short-circuit `needsBruteScan` next time.
@@ -309,7 +316,8 @@ enum WindowEnumerator {
         cgZOrder: [CGWindowID] = [],
         knownUncoverable: Set<CGWindowID> = [],
         nonNormalLayerWids: Set<CGWindowID> = [],
-        onscreenWids: Set<CGWindowID> = []
+        onscreenWids: Set<CGWindowID> = [],
+        previous: [WindowInfo] = []
     ) -> (windows: [WindowInfo], uncoverable: Set<CGWindowID>) {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, Self.confirmedTimeout)
@@ -321,10 +329,10 @@ enum WindowEnumerator {
         // stamp `WindowInfo.cgWindowID` without a second `_AXUIElementGetWindow`.
         var widByElement: [AXRef: CGWindowID] = [:]
 
-        func appendIfNew(_ e: AXUIElement) {
+        func appendIfNew(_ e: AXUIElement, verifiedID: CGWindowID? = nil) {
             let ref = AXRef(element: e)
             if seenByElement.contains(ref) { return }
-            let wid = PrivateAPI.cgWindowId(of: e)
+            let wid = verifiedID ?? PrivateAPI.cgWindowId(of: e)
             // Drop AX elements without a WindowServer id. Two cases produce
             // this and neither belongs in the switcher: (1) a window mid-
             // destruction — after `kAXCloseAction` / pressing the close
@@ -362,6 +370,12 @@ enum WindowEnumerator {
         // tab — never a genuinely separate window (two real overlapping windows
         // are both in the AX list). Drives collapse/expand below.
         let axListRefs = seenByElement
+
+        // Re-read attributes and run normal tab grouping below, just like a token hit.
+        for window in previous where canRecover(window.cgWindowID, expected: expectedCGWindowIDs,
+                                               covered: seenByWid, liveID: PrivateAPI.cgWindowId(of: window.ref)) {
+            appendIfNew(window.ref, verifiedID: window.cgWindowID)
+        }
 
         // Skip brute-force AX scan when the CG window list says AX already has
         // every on-screen window covered. Apps with no CG-AX gap (the common

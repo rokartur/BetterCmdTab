@@ -367,8 +367,9 @@ final class AppCatalogCache {
         scanGeneration += 1
         let gen = scanGeneration
         let lifecycle = lifecycleGeneration
+        let previous = entries
         snapshotQueue.async { [weak self] in
-            let fresh = Self.computeEntries()
+            let fresh = Self.computeEntries(previous: previous)
             DispatchQueue.main.async {
                 guard let self, self.isRunning,
                       lifecycle == self.lifecycleGeneration else { return }
@@ -418,7 +419,7 @@ final class AppCatalogCache {
         }
     }
 
-    nonisolated private static func computeEntries() -> [pid_t: AppCacheEntry] {
+    nonisolated private static func computeEntries(previous: [pid_t: AppCacheEntry]) -> [pid_t: AppCacheEntry] {
         // Self is included so the Settings window shows up in the switcher; the
         // windowless switcher panel is filtered out by WindowEnumerator
         // (non-standard AX subrole) and the accessory rule then drops self when
@@ -435,14 +436,15 @@ final class AppCatalogCache {
             DispatchQueue.concurrentPerform(iterations: count) { index in
                 let app = candidates[index]
                 let pid = app.pid
-                output.set(WindowEnumerator.windows(
+                output.set(WindowEnumerator.enumerate(
                     forPid: pid,
                     isRegularApp: app.activationPolicy == .regular,
                     expectedCGWindowIDs: cgSnapshot.ids(for: pid),
                     cgZOrder: cgSnapshot.zOrder(for: pid),
                     nonNormalLayerWids: cgSnapshot.nonNormalLayer(for: pid),
-                    onscreenWids: cgSnapshot.onscreen(for: pid)
-                ), at: index)
+                    onscreenWids: cgSnapshot.onscreen(for: pid),
+                    previous: previous[pid]?.windows ?? []
+                ).windows, at: index)
             }
         }
 
@@ -743,7 +745,7 @@ final class AppCatalogCache {
         // Each plan item carries the pid's prior coverage memo so the off-main
         // pass can decide (against the fresh CG hint) whether the brute scan can
         // be skipped — read here on main, where `pidCoverage` lives.
-        var plan: [(pid: pid_t, isRegular: Bool, priorCoverage: (expected: Set<CGWindowID>, uncoverable: Set<CGWindowID>)?)] = []
+        var plan: [(pid: pid_t, isRegular: Bool, previous: [WindowInfo], priorCoverage: (expected: Set<CGWindowID>, uncoverable: Set<CGWindowID>)?)] = []
         plan.reserveCapacity(pids.count)
         var apps: [pid_t: NSRunningApplication] = [:]
         var accessoryPids = Set<pid_t>()
@@ -771,7 +773,7 @@ final class AppCatalogCache {
             pidBumpInFlight.insert(pid)
             apps[pid] = app
             if policy == .accessory { accessoryPids.insert(pid) }
-            plan.append((pid, policy == .regular, pidCoverage[pid]))
+            plan.append((pid, policy == .regular, entries[pid]?.windows ?? [], pidCoverage[pid]))
         }
         guard !plan.isEmpty else { return }
 
@@ -784,7 +786,7 @@ final class AppCatalogCache {
             // Reuse the memoized uncoverable wids only while the CG hint is
             // unchanged from the bump that produced them; any hint change (a real
             // window opened/closed) drops back to a full sweep that re-memoizes.
-            @Sendable func scan(_ item: (pid: pid_t, isRegular: Bool, priorCoverage: (expected: Set<CGWindowID>, uncoverable: Set<CGWindowID>)?)) -> BumpScan {
+            @Sendable func scan(_ item: (pid: pid_t, isRegular: Bool, previous: [WindowInfo], priorCoverage: (expected: Set<CGWindowID>, uncoverable: Set<CGWindowID>)?)) -> BumpScan {
                 let expected = cgSnapshot.ids(for: item.pid)
                 let known = (item.priorCoverage?.expected == expected) ? (item.priorCoverage?.uncoverable ?? []) : []
                 let result = WindowEnumerator.enumerate(
@@ -794,7 +796,8 @@ final class AppCatalogCache {
                     cgZOrder: cgSnapshot.zOrder(for: item.pid),
                     knownUncoverable: known,
                     nonNormalLayerWids: cgSnapshot.nonNormalLayer(for: item.pid),
-                    onscreenWids: cgSnapshot.onscreen(for: item.pid)
+                    onscreenWids: cgSnapshot.onscreen(for: item.pid),
+                    previous: item.previous
                 )
                 return BumpScan(windows: result.windows, expected: expected, uncoverable: result.uncoverable)
             }
