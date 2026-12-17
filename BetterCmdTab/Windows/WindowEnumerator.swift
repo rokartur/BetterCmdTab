@@ -506,6 +506,9 @@ enum WindowEnumerator {
             if windowTitle.isEmpty, !isOwnProcess {
                 windowTitle = contentTitle(of: window, timeout: Self.confirmedTimeout)
             }
+            if isQuillProxy(title: windowTitle, bundleID: NSRunningApplication(processIdentifier: pid)?.bundleIdentifier) {
+                continue
+            }
             // Minimized windows legitimately share (0, 0), so they never group.
             // Fullscreen windows keep their frame: `resolveTabStacks` never folds
             // one (two fullscreen windows share the display frame, issue #10) but
@@ -627,6 +630,13 @@ enum WindowEnumerator {
     /// Ghostty on macOS 27 left a background tab 1pt shorter than its front
     /// tab (1875x1177 vs 1875x1178), which kept it as its own row.
     static let tabSizeTolerance: CGFloat = 2
+
+    // Quill exposes its offscreen networking surface as a standard window
+    // (#210). Only look up the owner for this exact title.
+    static func isQuillProxy(title: String, bundleID: @autoclosure () -> String?) -> Bool {
+        guard title == "Networking Proxy Window" else { return false }
+        return bundleID() == "com.quillmeetings.Quill-desktop"
+    }
 
     static func isNearTabFrame(_ frame: CGRect, _ front: CGRect) -> Bool {
         abs(frame.width - front.width) <= tabSizeTolerance
