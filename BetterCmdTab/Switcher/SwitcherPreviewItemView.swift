@@ -358,15 +358,18 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
 
     /// Vertical placement of the three tile bands (#333), in AppKit's bottom-up
     /// coordinates. `.top` swaps the title row and letter strip around the thumbnail.
+    /// The first `labelGap` of the label band, next to the thumbnail, is left empty
+    /// for the selection plate's overhang; the title row centres in the rest.
     nonisolated static func bandLayout(
         position: PreviewTitlePosition, tileHeight: CGFloat,
-        letterArea: CGFloat, thumbHeight: CGFloat, labelArea: CGFloat
+        letterArea: CGFloat, thumbHeight: CGFloat, labelArea: CGFloat, labelGap: CGFloat = 0
     ) -> (thumbY: CGFloat, letterMidY: CGFloat, labelMidY: CGFloat) {
+        let rowMid = (labelArea - labelGap) / 2
         switch position {
         case .bottom:
-            return (tileHeight - letterArea - thumbHeight, tileHeight - letterArea / 2, labelArea / 2)
+            return (tileHeight - letterArea - thumbHeight, tileHeight - letterArea / 2, rowMid)
         case .top:
-            return (tileHeight - labelArea - thumbHeight, letterArea / 2, tileHeight - labelArea / 2)
+            return (tileHeight - labelArea - thumbHeight, letterArea / 2, tileHeight - rowMid)
         }
     }
 
@@ -398,9 +401,10 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
         let letterArea = m.previewLetterArea
         let thumbH = m.previewThumbHeight
         let labelAreaH = m.previewLabelArea
+        let labelGap = labelAreaH > 0 ? m.previewSelectionInset : 0
         let bands = Self.bandLayout(
             position: effective.previewTitlePosition, tileHeight: bounds.height,
-            letterArea: letterArea, thumbHeight: thumbH, labelArea: labelAreaH
+            letterArea: letterArea, thumbHeight: thumbH, labelArea: labelAreaH, labelGap: labelGap
         )
 
         let thumbRect = NSRect(x: 0, y: bands.thumbY, width: w, height: thumbH)
@@ -437,7 +441,7 @@ final class SwitcherPreviewItemView: NSView, SwitcherItemViewProtocol {
             badgePill.frame = .zero
             badgePill.isHidden = true
         } else {
-            let baseIconSize = min(m.previewIconSize, labelAreaH)
+            let baseIconSize = min(m.previewIconSize, labelAreaH - labelGap)
             let iconSize = usesCompactTabIcon ? floor(baseIconSize * 0.9) : baseIconSize
 
             // Count badge sits to the right of the title — a small circle, noticeably

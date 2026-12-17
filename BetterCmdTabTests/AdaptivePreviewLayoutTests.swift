@@ -47,4 +47,27 @@ struct AdaptivePreviewLayoutTests {
         )
         #expect(top == (thumbY: 20, letterMidY: 10, labelMidY: 185))
     }
+
+    // Same tile, with 4pt of the title band kept clear for the selection plate
+    // (the selected plate used to overlap the title row): the row centres in the
+    // 26pt away from the thumbnail, and the thumbnail itself doesn't move.
+    @Test func titleRowClearsSelectionPlateGap() {
+        let bottom = SwitcherPreviewItemView.bandLayout(
+            position: .bottom, tileHeight: 200, letterArea: 20, thumbHeight: 150, labelArea: 30, labelGap: 4
+        )
+        #expect(bottom == (thumbY: 30, letterMidY: 190, labelMidY: 13))
+        let top = SwitcherPreviewItemView.bandLayout(
+            position: .top, tileHeight: 200, letterArea: 20, thumbHeight: 150, labelArea: 30, labelGap: 4
+        )
+        #expect(top == (thumbY: 20, letterMidY: 10, labelMidY: 187))
+    }
+
+    @Test func previewLabelBandReservesSelectionInset() {
+        // At Extra Small the title row needs all 25 pt, plus 5 pt for the plate.
+        let m = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview, fontScale: 0.7)
+        #expect(m.previewSelectionInset == 5)
+        #expect(m.previewLabelArea - m.previewSelectionInset == 25)
+        let hidden = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview, showWindowTitles: false)
+        #expect(hidden.previewLabelArea == 0)
+    }
 }

@@ -332,9 +332,14 @@ struct SwitcherMetrics: Equatable {
         // every tab tile shares the parent app icon and thumbnail, so the tab title
         // is the *only* sibling distinguisher — keep the band (uniformly, so tile
         // heights stay aligned) even with the title otherwise hidden.
+        //
+        // The band also carries the selection plate's overhang on its thumbnail side:
+        // the plate reaches `previewSelectionInset` past the thumbnail, so without this
+        // gap the selected tile's plate covered the top of its icon and title.
+        let previewSelectionInsetLength = round(basePreviewSelectionInset * scale)
         let previewLabelAreaH = (layoutMode == .windowPreview && !showWindowTitles && !browserTabsExpanded)
             ? 0
-            : round(basePreviewLabelArea * scale * f)
+            : round(basePreviewLabelArea * scale * f) + previewSelectionInsetLength
 
         // Derive the icon canvas from the *rounded* tile rather than scaling
         // `baseTileIconSize` on its own: rounding the two independently drifts them apart
@@ -383,7 +388,7 @@ struct SwitcherMetrics: Equatable {
             previewIconSize: round(basePreviewIconSize * scale),
             previewNameFontSize: basePreviewNameFontSize * scale * f,
             previewThumbCornerRadius: round(basePreviewThumbCornerRadius * scale),
-            previewSelectionInset: round(basePreviewSelectionInset * scale),
+            previewSelectionInset: previewSelectionInsetLength,
             previewSelectionCornerRadius: round(basePreviewSelectionCornerRadius * scale)
         )
     }
