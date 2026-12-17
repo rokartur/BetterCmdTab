@@ -24,6 +24,10 @@ final class ShortcutsSettingsViewController: SettingsTabViewController {
     override func setupContent() {
         buildDirectActivationSection()
         buildCycleAppWindowsSection()
+        let spaces = addSection(title: String(localized: "Spaces"), anchor: SettingsAnchor.spaces)
+        spaces.addUnstableNotice()
+        addRow(to: spaces, title: String(localized: "Switch Spaces"),
+               accessory: BetterShortcuts.RecorderCocoa(for: .spaceSwitcher, policy: .reservedRejecting), searchItemID: SearchID.spaceSwitcher)
         buildArrangeSection()
         buildAllWindowsSection()
         addRelatedSection([(String(localized: "Shortcuts that open the switcher"), SettingsTabID.switcherShortcuts)])

@@ -412,7 +412,7 @@ enum PrivateAPI {
     /// when it sits on another display (nil delta — the caller's SLPS raise
     /// handles that, staying menu-bar correct), or when the layout is unresolved.
     @discardableResult
-    static func switchToSpace(_ targetSpace: UInt64) -> Bool {
+    static func switchToSpace(_ targetSpace: UInt64, instant: Bool = true) -> Bool {
         guard targetSpace != 0,
               let mainConnection = mainConnectionFn,
               let copyDisplays = copyManagedDisplaySpacesFn,
@@ -429,7 +429,7 @@ enum PrivateAPI {
         let magnitude = abs(steps)
         // Match the reference: scale velocity by the jump distance so each of the
         // `magnitude` swipes still commits instantly across several Spaces.
-        let velocity = dockSwipeVelocity * Double(magnitude)
+        let velocity = instant ? dockSwipeVelocity * Double(magnitude) : 1.0
         for _ in 0..<magnitude {
             postDockSwipe(rightward: steps > 0, velocity: velocity)
         }
@@ -465,6 +465,24 @@ enum PrivateAPI {
                 postDockSwipe(rightward: !rightward, velocity: velocity)
             }
         }
+    }
+
+    static func focusedDesktop() -> DesktopLayout? {
+        guard let cid = mainConnectionFn?(), let active = getActiveSpaceFn?(cid), active != 0,
+              let displays = copyManagedDisplaySpacesFn?(cid)?.takeRetainedValue() as? [[String: Any]] else { return nil }
+        return DesktopLayout.resolve(displays, active: active, displayID: displayID(forManagedIdentifier:))
+    }
+
+    /// Keep confirmed multi-Space memberships distinct from a failed lookup.
+    static func desktopMembership(_ ids: [CGWindowID]) -> [CGWindowID: Set<UInt64>] {
+        guard let cid = mainConnectionFn?(), let copy = copySpacesForWindowsFn else { return [:] }
+        var result: [CGWindowID: Set<UInt64>] = [:]
+        for id in ids {
+            if let spaces = copy(cid, 7, [NSNumber(value: id)] as CFArray)?.takeRetainedValue() as? [NSNumber] {
+                result[id] = Set(spaces.map(\.uint64Value))
+            }
+        }
+        return result
     }
 
     /// Ordered Space count and the active Space's index on the display that owns
@@ -507,7 +525,7 @@ enum PrivateAPI {
     /// — keying on "id64" instead made adjacent-Space lookups miss (and the
     /// move-to-Space action silently no-op) on macOS builds where the two ids
     /// differ. Fall back to "id64" for older builds that only carry it.
-    private static func spaceId(_ dict: [String: Any]) -> UInt64? {
+    static func spaceId(_ dict: [String: Any]) -> UInt64? {
         if let n = dict["ManagedSpaceID"] as? NSNumber { return n.uint64Value }
         if let n = dict["id64"] as? NSNumber { return n.uint64Value }
         return nil
