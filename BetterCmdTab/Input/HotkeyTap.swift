@@ -1107,7 +1107,7 @@ final class HotkeyTap: @unchecked Sendable {
         return translate(keyCode: keyCode, shift: shift, option: option, latin: true) == typed ? event : nil
     }
 
-    private func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
+    func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             // Accessibility revoked is the common disable cause, and it's the one
             // that freezes the whole machine: an active session tap whose process
