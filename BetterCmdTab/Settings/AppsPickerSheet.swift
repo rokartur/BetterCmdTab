@@ -225,20 +225,19 @@ final class AppsPickerSheetViewController: NSViewController, NSTableViewDataSour
 
     private func loadApps() {
         spinner.startAnimation(nil)
-        // Capture main-actor state (running apps + current selection) up front,
-        // then do the blocking filesystem scan off-main. Only regular apps are
-        // added as a fallback — `runningApplications` also lists background
-        // agents / XPC services / Finder extensions (.accessory/.prohibited)
-        // that aren't in the Applications folders and shouldn't appear here.
-        var extra = selected
-        extra.formUnion(
-            NSWorkspace.shared.runningApplications
-                .filter { $0.activationPolicy == .regular }
-                .compactMap { $0.bundleIdentifier }
-        )
-        let snapshot = extra
+        let selection = selected
+        let running = NSWorkspace.shared.runningApplications
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let apps = Self.discover(extra: snapshot)
+            // Include helpers with ordinary windows (#210, #345), without
+            // listing every menu-bar agent or querying Accessibility.
+            let windows = WindowEnumerator.snapshotCGWindowMap()
+            var extra = selection
+            for app in running where Self.includesRunningApp(
+                policy: app.activationPolicy, hasWindow: windows.ids[app.pid] != nil
+            ) {
+                if let id = app.bundleIdentifier { extra.insert(id) }
+            }
+            let apps = Self.discover(extra: extra)
             DispatchQueue.main.async {
                 guard let self else { return }
                 self.allApps = self.resolvingDisplay(apps)
@@ -246,6 +245,10 @@ final class AppsPickerSheetViewController: NSViewController, NSTableViewDataSour
                 self.applyFilter()
             }
         }
+    }
+
+    nonisolated static func includesRunningApp(policy: NSApplication.ActivationPolicy, hasWindow: Bool) -> Bool {
+        policy == .regular || (policy == .accessory && hasWindow)
     }
 
     /// Filesystem-only discovery (safe off the main actor). Scans the standard
