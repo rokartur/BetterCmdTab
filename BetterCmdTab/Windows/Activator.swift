@@ -735,7 +735,7 @@ enum Activator {
         body: @escaping @MainActor @Sendable () -> Void
     ) -> Bool {
         guard let targetSpace = PrivateAPI.space(forWindow: windowID),
-              let sourceSpace = PrivateAPI.activeSpace(), sourceSpace != targetSpace else { return false }
+              let current = PrivateAPI.activeSpace(), current != targetSpace else { return false }
         let center = NSWorkspace.shared.notificationCenter
         let pending = OSAllocatedUnfairLock(initialState: true)
         let runOnce: @MainActor @Sendable () -> Void = {
@@ -745,15 +745,17 @@ enum Activator {
             }) else { return }
             body()
         }
+        let finishIfLanded: @MainActor @Sendable () -> Void = {
+            guard pending.withLock({ $0 }),
+                  canFinishSpaceWait(current: PrivateAPI.activeSpace(), target: targetSpace) else { return }
+            runOnce()
+        }
         let observer = center.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
             queue: .main
         ) { _ in
-            MainActor.assumeIsolated {
-                guard pending.withLock({ $0 }), PrivateAPI.activeSpace() == targetSpace else { return }
-                runOnce()
-            }
+            MainActor.assumeIsolated { finishIfLanded() }
         }
 
         guard PrivateAPI.switchToSpace(targetSpace) else {
@@ -761,14 +763,9 @@ enum Activator {
             return false
         }
 
-        // A dropped swipe produces no notification. Sample once after the
-        // instant gesture instead of polling WindowServer throughout the wait.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            guard pending.withLock({ $0 }),
-                  canFinishSpaceWait(current: PrivateAPI.activeSpace(), source: sourceSpace, target: targetSpace)
-            else { return }
-            runOnce()
-        }
+        // Recover a missed notification. The source Space can mean a queued
+        // swipe, so raising there risks losing focus when it lands (#188).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: finishIfLanded)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             center.removeObserver(observer)
             runOnce()
@@ -777,8 +774,8 @@ enum Activator {
     }
 
     /// An intermediate Space on a multi-step swipe still needs time to land.
-    nonisolated static func canFinishSpaceWait(current: UInt64?, source: UInt64, target: UInt64) -> Bool {
-        current == source || current == target
+    static func canFinishSpaceWait(current: UInt64?, target: UInt64) -> Bool {
+        current == target
     }
 
     @MainActor

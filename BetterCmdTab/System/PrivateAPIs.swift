@@ -377,8 +377,14 @@ enum PrivateAPI {
         // The Space the target window lives on.
         let windowList = [NSNumber(value: wid)] as CFArray
         // 0x7 = current | other | user Spaces — search them all.
-        guard let spaces = copySpaces(cid, 0x7, windowList)?.takeRetainedValue(),
-              CFArrayGetCount(spaces) > 0,
+        guard let spaces = copySpaces(cid, 0x7, windowList)?.takeRetainedValue() else { return nil }
+        return swipeDestination(in: spaces)
+    }
+
+    /// All Desktops windows have no unique destination. Picking the first
+    /// membership can swipe away from a window already on the current Space.
+    static func swipeDestination(in spaces: CFArray) -> UInt64? {
+        guard CFArrayGetCount(spaces) == 1,
               let raw = CFArrayGetValueAtIndex(spaces, 0) else { return nil }
         let number = Unmanaged<CFNumber>.fromOpaque(raw).takeUnretainedValue()
         var targetSpace: UInt64 = 0

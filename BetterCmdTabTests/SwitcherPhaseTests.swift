@@ -498,10 +498,17 @@ struct ScrollStepMappingTests {
 
 @Suite("Instant Space switch")
 struct SpaceSwitchWaitTests {
-    @Test func gracePeriodEndsOnlyAtSourceOrDestination() {
-        #expect(Activator.canFinishSpaceWait(current: 1, source: 1, target: 3))
-        #expect(Activator.canFinishSpaceWait(current: 3, source: 1, target: 3))
-        #expect(!Activator.canFinishSpaceWait(current: 2, source: 1, target: 3))
-        #expect(!Activator.canFinishSpaceWait(current: nil, source: 1, target: 3))
+    @Test func onlyDestinationEndsWaitBeforeTimeout() {
+        #expect(!Activator.canFinishSpaceWait(current: 1, target: 3))
+        #expect(Activator.canFinishSpaceWait(current: 3, target: 3))
+        #expect(!Activator.canFinishSpaceWait(current: 2, target: 3))
+        #expect(!Activator.canFinishSpaceWait(current: nil, target: 3))
+    }
+
+    @Test func swipeRequiresOneUnambiguousDestination() {
+        #expect(PrivateAPI.swipeDestination(in: [] as CFArray) == nil)
+        #expect(PrivateAPI.swipeDestination(in: [0] as CFArray) == nil)
+        #expect(PrivateAPI.swipeDestination(in: [3] as CFArray) == 3)
+        #expect(PrivateAPI.swipeDestination(in: [3, 1] as CFArray) == nil)
     }
 }
