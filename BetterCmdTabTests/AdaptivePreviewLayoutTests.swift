@@ -1,3 +1,4 @@
+import AppKit
 import CoreGraphics
 import Testing
 @testable import BetterCmdTab
@@ -69,5 +70,46 @@ struct AdaptivePreviewLayoutTests {
         #expect(m.previewLabelArea - m.previewSelectionInset == 25)
         let hidden = SwitcherMetrics.forScale(1.5, layoutMode: .windowPreview, showWindowTitles: false)
         #expect(hidden.previewLabelArea == 0)
+    }
+}
+
+@Suite("Window thumbnail cache")
+struct WindowThumbnailCacheTests {
+    private func makeTestImage(filled: Bool) -> CGImage? {
+        let size = 32
+        let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        guard let ctx = CGContext(
+            data: nil,
+            width: size,
+            height: size,
+            bitsPerComponent: 8,
+            bytesPerRow: size * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: bitmapInfo
+        ) else { return nil }
+        if filled {
+            ctx.setFillColor(CGColor(red: 0.2, green: 0.5, blue: 0.9, alpha: 1.0))
+            ctx.fill(CGRect(x: 4, y: 4, width: 8, height: 8))
+        }
+        return ctx.makeImage()
+    }
+
+    @Test func transparentCaptureIsVisuallyEmpty() throws {
+        let empty = try #require(makeTestImage(filled: false))
+        #expect(WindowThumbnailCache.isVisuallyEmpty(empty))
+    }
+
+    @Test func nonTransparentCaptureIsNotVisuallyEmpty() throws {
+        let visible = try #require(makeTestImage(filled: true))
+        #expect(!WindowThumbnailCache.isVisuallyEmpty(visible))
+    }
+
+    @Test func lruRetainsCachedFrameUntilReplaced() {
+        var lru = ThumbnailLRU(countLimit: 4, costLimit: 1024 * 1024)
+        let image = NSImage(size: NSSize(width: 64, height: 64))
+        let wid: CGWindowID = 4242
+        lru.set(image, cost: 64 * 64 * 4, capturedAt: Date(), for: wid)
+        #expect(lru.image(for: wid) === image)
+        #expect(lru.count == 1)
     }
 }

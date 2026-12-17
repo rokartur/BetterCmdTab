@@ -80,6 +80,7 @@ final class WindowThumbnailCache {
     private var liveFailureAt: [CGWindowID: Date] = [:]
     private let liveFailureBackoff: TimeInterval = 2.0
     private var didRequestPermission = false
+    private var warmCaptureTask: Task<Void, Never>?
     private let memoryPressure: DispatchSourceMemoryPressure
 
     /// How long a captured frame is reused before a reveal triggers a silent
@@ -127,6 +128,21 @@ final class WindowThumbnailCache {
     /// on the CPU (about 2 ms of CPU per window on an M1 Max).
     func requestLiveFrame(wid: CGWindowID, pixelHeight: CGFloat) {
         beginRequest(wid: wid, pixelHeight: pixelHeight, maxAge: 0, isLive: true)
+    }
+
+    /// Warm the cache for a newly focused window after a short settle delay so
+    /// Stage Manager and Space transitions finish before capturing. Debounced so
+    /// rapid focus changes only capture the window the user lands on.
+    func scheduleWarmCapture(wid: CGWindowID, pixelHeight: CGFloat) {
+        warmCaptureTask?.cancel()
+        warmCaptureTask = nil
+        guard wid != 0, pixelHeight > 0, CGPreflightScreenCaptureAccess() else { return }
+        warmCaptureTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            guard !Task.isCancelled, let self else { return }
+            self.warmCaptureTask = nil
+            self.request(wid: wid, pixelHeight: pixelHeight)
+        }
     }
 
     @discardableResult
@@ -221,6 +237,8 @@ final class WindowThumbnailCache {
     /// dismiss — frames are kept warm across reveals so reopening the switcher
     /// shows them instantly instead of flashing app icons first.
     func clear() {
+        warmCaptureTask?.cancel()
+        warmCaptureTask = nil
         for capture in captureTasks.values { capture.task.cancel() }
         captureTasks.removeAll()
         cache.removeAll()
@@ -288,7 +306,11 @@ final class WindowThumbnailCache {
                     ? nil : captureCGS(wid: wid, pixelHeight: pixelHeight)
                 // Downscale off the serial queue so the next window's capture starts now.
                 DispatchQueue.global(qos: .userInitiated).async {
-                    continuation.resume(returning: window.map { CapturedCGImage(image: downscaled($0, toPixelHeight: pixelHeight)) })
+                    let result: CapturedCGImage? = window.flatMap { cg in
+                        let scaled = downscaled(cg, toPixelHeight: pixelHeight)
+                        return isVisuallyEmpty(scaled) ? nil : CapturedCGImage(image: scaled)
+                    }
+                    continuation.resume(returning: result)
                 }
             }
         }
@@ -327,6 +349,41 @@ final class WindowThumbnailCache {
         ctx.interpolationQuality = .medium
         ctx.draw(cg, in: CGRect(x: 0, y: 0, width: targetW, height: targetH))
         return ctx.makeImage() ?? cg
+    }
+
+    /// Returns true when every pixel in `cg` is completely transparent (alpha == 0).
+    /// Stage Manager off-stage windows can return non-nil, full-size transparent frames
+    /// from WindowServer; rejecting them preserves valid cached thumbnails and keeps the
+    /// app-icon placeholder visible when uncached.
+    nonisolated static func isVisuallyEmpty(_ cg: CGImage) -> Bool {
+        switch cg.alphaInfo {
+        case .none, .noneSkipFirst, .noneSkipLast:
+            return false
+        default:
+            break
+        }
+        let sampleSize = 16
+        var pixels = [UInt8](repeating: 0, count: sampleSize * sampleSize * 4)
+        let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        let drew = pixels.withUnsafeMutableBytes { buf -> Bool in
+            guard let ctx = CGContext(
+                data: buf.baseAddress,
+                width: sampleSize,
+                height: sampleSize,
+                bitsPerComponent: 8,
+                bytesPerRow: sampleSize * 4,
+                space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: bitmapInfo
+            ) else { return false }
+            ctx.interpolationQuality = .low
+            ctx.draw(cg, in: CGRect(x: 0, y: 0, width: sampleSize, height: sampleSize))
+            return true
+        }
+        guard drew else { return false }
+        for idx in stride(from: 3, to: pixels.count, by: 4) where pixels[idx] != 0 {
+            return false
+        }
+        return true
     }
 }
 
