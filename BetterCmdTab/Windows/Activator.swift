@@ -519,13 +519,13 @@ enum Activator {
             return
         }
 
-        // Jump to the window's Space instantly (no slide) before raising. The
-        // synthetic Dock-swipe lands asynchronously, so focus waits for it.
-        if instantSpace && wid != 0 && PrivateAPI.switchToSpace(ofWindow: wid) {
-            afterSpaceSwitch {
-                guard isCurrentActivation(gen) else { return completion() }
-                focusRunning(app: app, window: window, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
-            }
+        // Jump to the window's Space instantly (no slide) before raising. Arm
+        // the Space-change observer before posting the synthetic Dock swipe, or
+        // a fast Space transition can beat the observer and incur the timeout.
+        if instantSpace && wid != 0 && switchSpaceThenActivate(windowID: wid, body: {
+            guard isCurrentActivation(gen) else { return completion() }
+            focusRunning(app: app, window: window, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
+        }) {
             return
         }
         focusRunning(app: app, window: window, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
@@ -661,13 +661,13 @@ enum Activator {
         }
 
         let wid = resolvedWindowID(cached: cachedWid) { PrivateAPI.cgWindowId(of: window) }
-        guard instantSpace && wid != 0 && PrivateAPI.switchToSpace(ofWindow: wid) else {
-            return focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
-        }
-        afterSpaceSwitch {
+        if instantSpace && wid != 0 && switchSpaceThenActivate(windowID: wid, body: {
             guard isCurrentActivation(gen) else { return completion() }
             focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
+        }) {
+            return
         }
+        focusTab(app: app, window: window, tab: tab, wid: wid, isMinimized: isMinimized, generation: gen, completion: completion)
     }
 
     @MainActor
@@ -727,9 +727,15 @@ enum Activator {
     }
 
     /// Landing a Space switch focuses that Space's frontmost app, which took focus
-    /// from a raise sent before it (#188). 0.5s bounds a swipe the Dock dropped.
+    /// from a raise sent before it (#188). Observe before posting the swipe so a
+    /// fast transition cannot be missed; the timeout bounds a swipe the Dock dropped.
     @MainActor
-    private static func afterSpaceSwitch(_ body: @escaping @MainActor @Sendable () -> Void) {
+    private static func switchSpaceThenActivate(
+        windowID: CGWindowID,
+        body: @escaping @MainActor @Sendable () -> Void
+    ) -> Bool {
+        guard let targetSpace = PrivateAPI.space(forWindow: windowID),
+              let current = PrivateAPI.activeSpace(), current != targetSpace else { return false }
         let center = NSWorkspace.shared.notificationCenter
         let pending = OSAllocatedUnfairLock(initialState: true)
         let runOnce: @MainActor @Sendable () -> Void = {
@@ -739,17 +745,37 @@ enum Activator {
             }) else { return }
             body()
         }
+        let finishIfLanded: @MainActor @Sendable () -> Void = {
+            guard pending.withLock({ $0 }),
+                  canFinishSpaceWait(current: PrivateAPI.activeSpace(), target: targetSpace) else { return }
+            runOnce()
+        }
         let observer = center.addObserver(
             forName: NSWorkspace.activeSpaceDidChangeNotification,
             object: nil,
             queue: .main
         ) { _ in
-            MainActor.assumeIsolated { runOnce() }
+            MainActor.assumeIsolated { finishIfLanded() }
         }
+
+        guard PrivateAPI.switchToSpace(targetSpace) else {
+            center.removeObserver(observer)
+            return false
+        }
+
+        // Recover a missed notification. The source Space can mean a queued
+        // swipe, so raising there risks losing focus when it lands (#188).
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: finishIfLanded)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             center.removeObserver(observer)
             runOnce()
         }
+        return true
+    }
+
+    /// An intermediate Space on a multi-step swipe still needs time to land.
+    static func canFinishSpaceWait(current: UInt64?, target: UInt64) -> Bool {
+        current == target
     }
 
     @MainActor
