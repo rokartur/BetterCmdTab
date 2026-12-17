@@ -478,10 +478,15 @@ final class AppCatalogCache {
             NSWorkspace.didUnhideApplicationNotification,
         ]
         for name in perAppNames {
+            let isActivation = name == NSWorkspace.didActivateApplicationNotification
             let obs = nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
                 guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication else { return }
                 let pid = app.pid
+                // An app that launched `.prohibited` (Chromium started by a PWA shim with
+                // `--no-startup-window`) was skipped at launch; install once it activates.
+                let needsObserver = isActivation && Self.canHaveSwitchableWindows(app)
                 MainActor.assumeIsolated {
+                    if needsObserver { self?.installAXObserver(forPid: pid) }
                     self?.scheduleBumpApp(pid: pid)
                 }
             }
