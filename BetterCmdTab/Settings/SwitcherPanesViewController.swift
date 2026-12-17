@@ -58,6 +58,7 @@ final class SwitcherPanesViewController: SettingsTabViewController {
     private let sortOrders: [SwitcherSortOrder] = SwitcherSortOrder.allCases
     private let initialSelectionPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let initialSelections: [InitialSelection] = InitialSelection.allCases
+    private let activateWithoutReopeningSwitch = PreferenceSwitch(bind: \.activateWithoutReopening)
     private let launchedAppsNearTopSwitch = PreferenceSwitch(bind: \.launchedAppsNearTop)
     private let windowShelfPopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let windowShelves: [WindowShelf] = WindowShelf.allCases
@@ -241,6 +242,12 @@ final class SwitcherPanesViewController: SettingsTabViewController {
         addRow(to: start, title: String(localized: "First ⌘Tab selects"),
                subtitle: String(localized: "Middle app counts apps, not window rows. Applies to sorts that stay put as you switch."),
                accessory: initialSelectionPopup, searchItemID: SearchID.initialSelection)
+
+        let windowless = addSection(title: String(localized: "Apps without windows"), anchor: SettingsAnchor.windowlessApps)
+        windowless.addUnstableNotice()
+        addRow(to: windowless, title: String(localized: "Switch without opening a window"),
+               subtitle: String(localized: "Activate the app without asking it to reopen. Some apps may still open a window."),
+               accessory: activateWithoutReopeningSwitch, searchItemID: SearchID.activateWithoutReopening)
 
         let launched = addSection(title: String(localized: "Newly launched apps"), anchor: SettingsAnchor.launchedApps)
         launched.addUnstableNotice()
@@ -494,6 +501,7 @@ final class SwitcherPanesViewController: SettingsTabViewController {
         instantSpaceRowSwitch.sync()
         selectSortOrder(prefs.sortOrder)
         if let index = initialSelections.firstIndex(of: prefs.initialSelection) { initialSelectionPopup.selectItem(at: index) }
+        activateWithoutReopeningSwitch.sync()
         launchedAppsNearTopSwitch.sync()
         if let index = windowShelves.firstIndex(of: prefs.windowShelf) { windowShelfPopup.selectItem(at: index) }
         windowShelfSingleWindowSwitch.sync()

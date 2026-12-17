@@ -13,6 +13,29 @@ import Testing
 @Suite("Settings portability", .serialized)
 struct SettingsPortabilityTests {
 
+    @Test func windowlessActivationRoundTripsAndPreservesExplicitReopen() throws {
+        let defaults = UserDefaults.standard
+        let key = Preferences.Keys.activateWithoutReopening
+        let saved = defaults.object(forKey: key)
+        let prefs = Preferences.shared
+        defer {
+            if let saved { defaults.set(saved, forKey: key) } else { defaults.removeObject(forKey: key) }
+            prefs.reloadFromDefaults()
+        }
+        defaults.removeObject(forKey: key)
+        prefs.reloadFromDefaults()
+        #expect(!prefs.activateWithoutReopening)
+        #expect(Activator.shouldReopen(hasWindows: false, explicitReopen: false))
+        prefs.activateWithoutReopening = true
+        let data = try Preferences.exportedJSONData()
+        prefs.activateWithoutReopening = false
+        try prefs.importSettings(from: data)
+        #expect(prefs.activateWithoutReopening)
+        #expect(!Activator.shouldReopen(hasWindows: false, explicitReopen: false))
+        #expect(Activator.shouldReopen(hasWindows: true, explicitReopen: false))
+        #expect(Activator.shouldReopen(hasWindows: false, explicitReopen: true))
+    }
+
     /// A legacy `.cmdtab` envelope at the given schema version.
     private func envelope(_ values: [String: Any], version: Int? = nil) -> Data {
         let schemaVersion = version ?? Preferences.exportSchemaVersion

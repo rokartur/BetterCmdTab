@@ -1008,6 +1008,7 @@ final class Preferences: ObservableObject {
         static let sortOrder = "Switcher.sortOrder"
         static let initialSelection = "Switcher.initialSelection"
         static let launchedAppsNearTop = "Switcher.launchedAppsNearTop"
+        static let activateWithoutReopening = "Switcher.activateWithoutReopening"
         static let revealDelayMs = "Switcher.revealDelayMs"
         static let letterChainTimeoutMs = "Switcher.letterChainTimeoutMs"
         static let titleRefreshIntervalMs = "Switcher.titleRefreshIntervalMs"
@@ -1255,6 +1256,13 @@ final class Preferences: ObservableObject {
         didSet {
             guard oldValue != launchedAppsNearTop else { return }
             UserDefaults.standard.set(launchedAppsNearTop, forKey: Keys.launchedAppsNearTop)
+        }
+    }
+
+    @Published var activateWithoutReopening: Bool {
+        didSet {
+            guard oldValue != activateWithoutReopening else { return }
+            UserDefaults.standard.set(activateWithoutReopening, forKey: Keys.activateWithoutReopening)
         }
     }
 
@@ -2808,6 +2816,7 @@ final class Preferences: ObservableObject {
         self.sortOrder = sortRaw.flatMap(SwitcherSortOrder.init(rawValue:)) ?? .mru
         self.initialSelection = defaults.string(forKey: Keys.initialSelection).flatMap(InitialSelection.init(rawValue:)) ?? .nextApp
         self.launchedAppsNearTop = defaults.object(forKey: Keys.launchedAppsNearTop) as? Bool ?? false
+        self.activateWithoutReopening = defaults.object(forKey: Keys.activateWithoutReopening) as? Bool ?? false
 
         self.revealDelayMs = Self.loadClamped(Keys.revealDelayMs, default: Self.defaultRevealDelayMs, clamp: Self.clampDelay, from: defaults)
         self.letterChainTimeoutMs = Self.loadClamped(Keys.letterChainTimeoutMs, default: Self.defaultLetterChainTimeoutMs, clamp: Self.clampLetterChainTimeout, from: defaults)
@@ -2994,6 +3003,7 @@ final class Preferences: ObservableObject {
         sortOrder = defaults.string(forKey: Keys.sortOrder).flatMap(SwitcherSortOrder.init(rawValue:)) ?? .mru
         initialSelection = defaults.string(forKey: Keys.initialSelection).flatMap(InitialSelection.init(rawValue:)) ?? .nextApp
         launchedAppsNearTop = defaults.object(forKey: Keys.launchedAppsNearTop) as? Bool ?? false
+        activateWithoutReopening = defaults.object(forKey: Keys.activateWithoutReopening) as? Bool ?? false
         revealDelayMs = Self.loadClamped(Keys.revealDelayMs, default: Self.defaultRevealDelayMs, clamp: Self.clampDelay, from: defaults)
         letterChainTimeoutMs = Self.loadClamped(Keys.letterChainTimeoutMs, default: Self.defaultLetterChainTimeoutMs, clamp: Self.clampLetterChainTimeout, from: defaults)
         titleRefreshIntervalMs = Self.loadClamped(Keys.titleRefreshIntervalMs, default: Self.defaultTitleRefreshIntervalMs, clamp: Self.clampTitleRefreshInterval, from: defaults)

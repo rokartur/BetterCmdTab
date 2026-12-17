@@ -330,6 +330,7 @@ enum Activator {
     @MainActor
     static func activateApp(
         _ app: NSRunningApplication,
+        explicitReopen: Bool = false,
         completion: @escaping @MainActor @Sendable () -> Void = {}
     ) {
         let gen = beginActivation()
@@ -347,6 +348,7 @@ enum Activator {
             var windowsValue: AnyObject?
             AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue)
             let windows = (windowsValue as? [AXUIElement]) ?? []
+            let hasWindows = !windows.isEmpty
             var firstMinimized: AXUIElement?
             var hasVisibleWindow = false
             for window in windows {
@@ -376,7 +378,7 @@ enum Activator {
                     completion()
                     return
                 }
-                bringToFront(live)
+                bringToFront(live, hasWindows: hasWindows, explicitReopen: explicitReopen)
                 completion()
             }
         }
@@ -452,7 +454,7 @@ enum Activator {
     ) {
         if let running = NSRunningApplication
             .runningApplications(withBundleIdentifier: entry.bundleID).first {
-            activateApp(running, completion: completion)
+            activateApp(running, explicitReopen: true, completion: completion)
             return
         }
         beginActivation()
@@ -506,7 +508,7 @@ enum Activator {
         }
 
         guard let window else {
-            bringToFront(app)
+            bringToFront(app, hasWindows: false, explicitReopen: false)
             completion()
             return
         }
@@ -799,12 +801,19 @@ enum Activator {
         _ = app.activate(options: [])
     }
 
+    // A reopen request can create a document. Keep it for explicit history
+    // actions and for apps with windows, including ones we just restored.
+    static func shouldReopen(hasWindows: Bool, explicitReopen: Bool) -> Bool {
+        hasWindows || explicitReopen || !UserDefaults.standard.bool(forKey: "Switcher.activateWithoutReopening")
+    }
+
     @MainActor
-    private static func bringToFront(_ app: NSRunningApplication) {
+    private static func bringToFront(_ app: NSRunningApplication, hasWindows: Bool, explicitReopen: Bool) {
         // A running bundle URL can point at Steam's inner client (#345) or
         // even a Java executable (#204). Address the running process directly.
         activateProcess(app)
-        guard app.bundleIdentifier != nil, !app.isTerminated else { return }
+        guard shouldReopen(hasWindows: hasWindows, explicitReopen: explicitReopen),
+              app.bundleIdentifier != nil, !app.isTerminated else { return }
         let pid = app.pid
         guard pid > 0 else { return }
         let event = reopenEvent(pid: pid)
