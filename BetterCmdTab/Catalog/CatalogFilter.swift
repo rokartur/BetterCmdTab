@@ -406,7 +406,7 @@ enum CatalogFilter {
                              menuBar: @autoclosure () -> UInt64?) -> UInt64? {
         switch mode {
         case .mouseCursor: return cursor()
-        case .activeWindow: return menuBar()
+        case .activeWindow, .allDisplays: return menuBar()
         case .mainDisplay: return nil
         }
     }

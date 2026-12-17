@@ -28,6 +28,9 @@ final class SwitcherPanel: NSPanel {
     /// before `present()` so positioning matches the metrics the controller
     /// computed for the same screen. Cleared on `dismiss()`. Nil → resolve live.
     var targetScreen: NSScreen?
+    var sharedLayoutFrame: CGRect?
+    private(set) var hitFrame: CGRect?
+    private let isMirror: Bool
 
     /// Invoked whenever the panel is shown or relayed out (with its frame in
     /// CGEvent global / top-left-origin coordinates) and when it's hidden (with
@@ -98,7 +101,8 @@ final class SwitcherPanel: NSPanel {
         class_replaceMethod(cls, sel, imp, encoding)
     }()
 
-    init() {
+    init(isMirror: Bool = false) {
+        self.isMirror = isMirror
         _ = Self.installAppearsActiveOverride
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 200, height: 120),
@@ -141,7 +145,7 @@ final class SwitcherPanel: NSPanel {
         sharingType = shouldHide ? .none : .readOnly
     }
 
-    override var canBecomeKey: Bool { true }
+    override var canBecomeKey: Bool { !isMirror }
     override var canBecomeMain: Bool { false }
 
     /// Swallow `resignKey` while the panel is on screen. The internal
@@ -261,6 +265,10 @@ final class SwitcherPanel: NSPanel {
             // ordering front so it composites on the Space we're about to show it
             // on. Re-writing `collectionBehavior` didn't undo the collapse.
             PrivateAPI.pinWindowToVisibleSpaces(CGWindowID(windowNumber))
+            if isMirror {
+                orderFrontRegardless()
+                return
+            }
             makeKeyAndOrderFront(nil)
             // Activate the app while the switcher is shown. `NSGlassEffectView`'s
             // active/inactive look is decided window-server-side from the owning
@@ -283,7 +291,9 @@ final class SwitcherPanel: NSPanel {
         }
         // `newFrame`, not `frame`: mid-animation the window is still catching up,
         // and the hit region has to describe where the panel is landing.
-        onFrameDidChange?(Self.cgGlobalFrame(from: newFrame))
+        hitFrame = Self.cgGlobalFrame(from: newFrame)
+        guard !isMirror else { return }
+        onFrameDidChange?(hitFrame)
         // A non-activating panel isn't always granted key on the first
         // `makeKeyAndOrderFront` if another app is mid-activation when the switcher
         // opens; re-key on the next runloop (same approach as `resignKey`) so the
@@ -299,6 +309,7 @@ final class SwitcherPanel: NSPanel {
         isPresented = false
         ignoresMouseEvents = true
         targetScreen = nil
+        hitFrame = nil
         onFrameDidChange?(nil)
         fadeOut { [weak self] in
             guard let self else { return }
@@ -313,6 +324,7 @@ final class SwitcherPanel: NSPanel {
     func vanish() {
         isPresented = false
         ignoresMouseEvents = true
+        hitFrame = nil
         onFrameDidChange?(nil)
         fadeOut { [weak self] in self?.hide(orderingOut: false) }
     }
@@ -430,7 +442,7 @@ final class SwitcherPanel: NSPanel {
     static func preferredScreen(mode: SwitcherDisplayMode? = nil,
                                 capturedScreen: NSScreen? = nil) -> NSScreen {
         switch mode ?? Preferences.shared.switcherDisplayMode {
-        case .mouseCursor:
+        case .mouseCursor, .allDisplays:
             return mouseScreen() ?? mainDisplayScreen()
         case .mainDisplay:
             return mainDisplayScreen()

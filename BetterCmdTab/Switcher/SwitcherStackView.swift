@@ -3,8 +3,8 @@ import AppKit
 /// Panel content: the switcher, with the window shelf (#211) as its own glass block under it.
 @MainActor
 final class SwitcherStackView: NSView {
-    private let switcher: SwitcherView
-    private let shelf: SwitcherView
+    let switcher: SwitcherView
+    let shelf: SwitcherView
     private static let gap: CGFloat = 10
 
     /// What the shelf adds below the switcher; the panel keeps the switcher where

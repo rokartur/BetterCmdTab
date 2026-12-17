@@ -243,7 +243,7 @@ final class HotkeyTap: @unchecked Sendable {
     /// y-down) coordinates, so a mouse-down location can be hit-tested on the
     /// tap thread without touching AppKit. `nil` while the panel is hidden.
     /// Published by SwitcherController on present/dismiss and on every relayout.
-    private let switcherFrame = OSAllocatedUnfairLock<CGRect?>(initialState: nil)
+    private let switcherFrame = OSAllocatedUnfairLock<(primary: CGRect?, mirrors: [CGRect])>(initialState: (nil, []))
     /// True between a swallowed in-panel left mouse-down and its mouse-up, so the tap
     /// swallows exactly the drags and mouse-up whose mouse-down nobody else saw
     /// (whatever `clickOnMouseUp` is set to).
@@ -952,8 +952,16 @@ final class HotkeyTap: @unchecked Sendable {
     /// Publish the open switcher panel's frame in CGEvent global (top-left
     /// origin, y-down) coordinates, or `nil` once it's hidden. Read by the tap
     /// callback to hit-test outside clicks.
-    func setSwitcherFrame(_ frame: CGRect?) {
-        switcherFrame.withLock { $0 = frame }
+    func setSwitcherFrame(_ frame: CGRect?, mirrors: [CGRect] = []) {
+        switcherFrame.withLock { $0 = (frame, mirrors) }
+    }
+
+    /// A drag outside every panel still needs a local point for the release handler.
+    /// The primary frame maps it outside the shared layout.
+    func panelFrame(at point: CGPoint) -> CGRect? {
+        switcherFrame.withLock { frames in
+            frames.mirrors.first { $0.contains(point) } ?? frames.primary
+        }
     }
 
     /// Pure: the window-local point (AppKit, bottom-left origin, y-up) for a
@@ -1284,7 +1292,7 @@ final class HotkeyTap: @unchecked Sendable {
             // Every left press resets the flag, so a store racing `setSwitching(false)` can't
             // outlive its gesture and swallow the next session's first mouse-up.
             if type == .leftMouseDown { leftDownSwallowed.withLock { $0 = false } }
-            guard isSwitchingNow(), let frame = switcherFrame.withLock({ $0 }) else {
+            guard isSwitchingNow(), let frame = panelFrame(at: event.location) else {
                 return Unmanaged.passUnretained(event)
             }
             if frame.contains(event.location) {
@@ -1312,7 +1320,7 @@ final class HotkeyTap: @unchecked Sendable {
                 return state
             }
             guard isSwitchingNow(), swallowed else { return Unmanaged.passUnretained(event) }
-            guard let frame = switcherFrame.withLock({ $0 }) else {
+            guard let frame = panelFrame(at: event.location) else {
                 Log.hotkey.debug("panel mouse-up or drag swallowed with no panel frame")
                 return nil
             }

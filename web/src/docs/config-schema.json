@@ -174,12 +174,14 @@
       "enum" : [
         "mouseCursor",
         "activeWindow",
-        "mainDisplay"
+        "mainDisplay",
+        "allDisplays"
       ],
       "enumDescriptions" : [
         "Monitor with the cursor",
         "Monitor with the active app",
-        "Main display"
+        "Main display",
+        "All monitors"
       ],
       "type" : "string"
     },
