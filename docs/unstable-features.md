@@ -28,6 +28,7 @@ Exception: Newly launched apps was added by #311.
 
 | Section (file under `BetterCmdTab/Settings/`) | Settings | Open issues | Exit criterion |
 | --- | --- | --- | --- |
+| Dock (`AppearanceSettingsViewController.swift`) | `Switcher.dockPreviews` | #305 | No reports of stale previews or wrong-window clicks for 2 stable releases |
 | Fade (`AppearanceSettingsViewController.swift`) | `Switcher.fadeInDurationMs`, `Switcher.fadeOutDurationMs` | none | No report of a panel that stays visible or flickers on a fast ⌘Tab for 2 stable releases |
 | Previews (`AppearanceSettingsViewController.swift`) | `Switcher.adaptivePreviewWidth` | none | No report of previews reflowing on thumbnail refresh or selecting the wrong window across rows for 2 stable releases |
 | Trackpad swipe (`TrackpadSettingsViewController.swift`) | `Switcher.experimentalSwipeTrigger`, `Switcher.swipeMode`, `Switcher.swipeFingerCount`, `Switcher.swipeReverseDirection`, `Switcher.swipeCommitOnRelease`, `Switcher.swipeSensitivity` | none | No report of a missed swipe or a swipe taken from Mission Control on macOS 26 for 2 stable releases |

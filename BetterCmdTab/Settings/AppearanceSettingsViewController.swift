@@ -28,6 +28,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
     private let fontSizePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let fontFacePopup = NSPopUpButton(frame: .zero, pullsDown: false)
     private let gridSingleRowSwitch = PreferenceSwitch(bind: \.gridSingleRow)
+    private let dockPreviewsSwitch = PreferenceSwitch(bind: \.dockPreviews)
     private let adaptivePreviewWidthSwitch = PreferenceSwitch(bind: \.adaptivePreviewWidth)
     private let movePointerSwitch = PreferenceSwitch(bind: \.movePointerAcrossDisplays)
     private let livePreviewSwitch = PreferenceSwitch(bind: \.livePreviews)
@@ -126,6 +127,11 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         addRow(to: previews, title: String(localized: "Adaptive preview width"),
                subtitle: String(localized: "Size each preview tile to fit the shape of its window."),
                accessory: adaptivePreviewWidthSwitch, searchItemID: SearchID.adaptivePreviewWidth)
+
+        let dock = addSection(title: String(localized: "Dock"), anchor: SettingsAnchor.appearanceDock)
+        dock.addUnstableNotice()
+        addRow(to: dock, title: String(localized: "Show window previews when hovering over Dock icons"),
+               accessory: dockPreviewsSwitch, searchItemID: SearchID.dockPreviews)
 
         // Labels section — the text on each row/tile.
         let labels = addSection(title: String(localized: "Labels"), anchor: SettingsAnchor.appearanceLabels)
@@ -388,6 +394,10 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.adaptivePreviewWidthSwitch.sync() }
             .store(in: &cancellables)
+        prefs.$dockPreviews
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.dockPreviewsSwitch.sync() }
+            .store(in: &cancellables)
         prefs.$movePointerAcrossDisplays
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.movePointerSwitch.sync() }
@@ -493,6 +503,7 @@ final class AppearanceSettingsViewController: SettingsTabViewController {
         selectAppearance(prefs.panelAppearance)
         selectGrid(prefs.gridMaxColumns)
         gridSingleRowSwitch.sync()
+        dockPreviewsSwitch.sync()
         adaptivePreviewWidthSwitch.sync()
         movePointerSwitch.sync()
         livePreviewSwitch.sync()

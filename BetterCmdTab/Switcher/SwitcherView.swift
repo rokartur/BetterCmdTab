@@ -25,6 +25,7 @@ protocol SwitcherViewDelegate: AnyObject {
 final class SwitcherView: NSView {
 
     weak var delegate: SwitcherViewDelegate?
+    var dockScreen: NSScreen?
 
     private let glassBackdrop: NSView
     /// Specular hairline on the panel edge — the same rim the tab strip's
@@ -334,7 +335,7 @@ final class SwitcherView: NSView {
     /// between the old 2 fps behavior and the cost of continuously recapturing
     /// every visible window.
     private func syncLivePreviewTimer() {
-        guard Preferences.shared.livePreviews else {
+        guard dockScreen == nil, Preferences.shared.livePreviews else {
             stopLivePreviewTimer()
             return
         }
@@ -575,7 +576,7 @@ final class SwitcherView: NSView {
             // user can turn it off so the mouse can't change the selection by
             // accident (issue #47). The visual hover and action dots, where shown,
             // still track the pointer either way.
-            if Preferences.shared.mouseHoverSelectionEnabled {
+            if dockScreen != nil || Preferences.shared.mouseHoverSelectionEnabled {
                 delegate?.switcherViewDidHover(index: idx)
             }
             // Highlight the hover-action dot under the pointer, if any.
@@ -646,7 +647,7 @@ final class SwitcherView: NSView {
             // Click-select commits the row under the pointer; the user can turn it
             // off so a stray click inside the panel can't pick a window (issue #47).
             // Tab-strip and hover-action clicks stay live regardless.
-            if Preferences.shared.mouseClickSelectionEnabled {
+            if dockScreen != nil || Preferences.shared.mouseClickSelectionEnabled {
                 delegate?.switcherViewDidClick(index: idx)
             }
         }
@@ -1122,7 +1123,7 @@ final class SwitcherView: NSView {
     /// otherwise return the screen from the previous open.
     private func layoutScreenFrame() -> NSRect {
         let panelTarget = (window as? SwitcherPanel)?.targetScreen
-        let screen = panelTarget
+        let screen = dockScreen ?? panelTarget
             ?? (window?.isVisible == true ? window?.screen : nil)
             ?? SwitcherPanel.preferredScreen()
         return screen.visibleFrame

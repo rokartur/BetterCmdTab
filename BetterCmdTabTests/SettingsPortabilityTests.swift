@@ -240,6 +240,31 @@ struct SettingsPortabilityTests {
         #expect(prefs.gridSingleRow == true)
     }
 
+    @Test("dockPreviews round-trips and defaults to false when the key is absent")
+    func dockPreviewsRoundTrip() throws {
+        let prefs = Preferences.shared
+        let key = Preferences.Keys.dockPreviews
+        let savedRaw = UserDefaults.standard.object(forKey: key)
+        let saved = prefs.dockPreviews
+        defer {
+            prefs.dockPreviews = saved
+            if savedRaw == nil { UserDefaults.standard.removeObject(forKey: key) }
+        }
+
+        prefs.dockPreviews = true
+        let data = try Preferences.exportedJSONData()
+        let root = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        #expect(root["dockPreviews"] as? Bool == true)
+
+        prefs.dockPreviews = false
+        try prefs.importSettings(from: data)
+        #expect(prefs.dockPreviews == true)
+
+        UserDefaults.standard.removeObject(forKey: key)
+        prefs.reloadFromDefaults()
+        #expect(prefs.dockPreviews == false)
+    }
+
     @Test("directActivationCyclesWindows round-trips and reads false when the key is absent (#217)")
     func directActivationCyclesWindowsRoundTrip() throws {
         let prefs = Preferences.shared

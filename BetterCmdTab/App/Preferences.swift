@@ -1024,6 +1024,7 @@ final class Preferences: ObservableObject {
         static let gridMaxColumns = "Switcher.gridMaxColumns"
         static let gridSingleRow = "Switcher.gridSingleRow"
         static let adaptivePreviewWidth = "Switcher.adaptivePreviewWidth"
+        static let dockPreviews = "Switcher.dockPreviews"
         static let appExceptions = "Switcher.appExceptions"
         static let quickJumpMappings = "Switcher.quickJumpMappings"
         static let letterHintExcludedBundleIDs = "Switcher.letterHintExcludedBundleIDs"
@@ -1364,6 +1365,13 @@ final class Preferences: ObservableObject {
         didSet {
             guard oldValue != adaptivePreviewWidth else { return }
             UserDefaults.standard.set(adaptivePreviewWidth, forKey: Keys.adaptivePreviewWidth)
+        }
+    }
+
+    @Published var dockPreviews: Bool {
+        didSet {
+            guard oldValue != dockPreviews else { return }
+            UserDefaults.standard.set(dockPreviews, forKey: Keys.dockPreviews)
         }
     }
 
@@ -2815,6 +2823,7 @@ final class Preferences: ObservableObject {
         self.gridMaxColumns = Self.loadClamped(Keys.gridMaxColumns, default: 0, clamp: Self.clampGridColumns, from: defaults)
         self.gridSingleRow = defaults.object(forKey: Keys.gridSingleRow) as? Bool ?? true
         self.adaptivePreviewWidth = defaults.bool(forKey: Keys.adaptivePreviewWidth)
+        self.dockPreviews = defaults.bool(forKey: Keys.dockPreviews)
 
         // Exceptions: honor the new key if present, otherwise build a first-run
         // default — carry over the pre-Exceptions excluded-app list as hide=.always
@@ -2996,6 +3005,7 @@ final class Preferences: ObservableObject {
         gridMaxColumns = Self.loadClamped(Keys.gridMaxColumns, default: 0, clamp: Self.clampGridColumns, from: defaults)
         gridSingleRow = defaults.object(forKey: Keys.gridSingleRow) as? Bool ?? true
         adaptivePreviewWidth = defaults.bool(forKey: Keys.adaptivePreviewWidth)
+        dockPreviews = defaults.bool(forKey: Keys.dockPreviews)
 
         if let stored = defaults.array(forKey: Keys.appExceptions) as? [[String: String]] {
             appExceptions = stored.compactMap(AppException.init(dictionary:))
