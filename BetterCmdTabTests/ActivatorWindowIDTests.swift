@@ -3,6 +3,24 @@ import CoreGraphics
 import Testing
 @testable import BetterCmdTab
 
+@Suite("Quit policy")
+struct QuitPolicyTests {
+    @Test func finderRequiresOptInAndNeverAllowsForceQuit() {
+        let finder = "com.apple.finder"
+        #expect(!Activator.allowsQuit(bundleID: finder, force: false, finderQuitEnabled: false))
+        #expect(Activator.allowsQuit(bundleID: finder, force: false, finderQuitEnabled: true))
+        #expect(!Activator.allowsQuit(bundleID: finder, force: true, finderQuitEnabled: true))
+        #expect(!Activator.allowsQuit(bundleID: finder, force: true, finderQuitEnabled: false))
+    }
+
+    @Test func otherAppsKeepBothQuitActions() {
+        for force in [false, true] {
+            #expect(Activator.allowsQuit(bundleID: "com.example.editor", force: force, finderQuitEnabled: false))
+            #expect(Activator.allowsQuit(bundleID: nil, force: force, finderQuitEnabled: false))
+        }
+    }
+}
+
 @Suite("Activator window id resolve")
 struct ActivatorWindowIDTests {
 

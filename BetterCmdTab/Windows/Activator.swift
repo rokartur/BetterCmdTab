@@ -1301,26 +1301,27 @@ enum Activator {
         }
     }
 
-    static func quitApp(_ row: SwitcherRow) {
-        guard let app = row.app else { return }
-        if app.bundleIdentifier == finderBundleID {
-            return
-        }
-        app.terminate()
+    /// Respect Finder's own opt-in for normal quit. Never force quit Finder.
+    /// Read that preference only for Finder, never for a force quit.
+    static func allowsQuit(bundleID: String?, force: Bool, finderQuitEnabled: @autoclosure () -> Bool) -> Bool {
+        bundleID != finderBundleID || (!force && finderQuitEnabled())
     }
 
-    /// SIGKILL the row's app. Use when the AppleEvent that `terminate()` sends
-    /// is being ignored (hung event loop, runaway script). Finder is guarded
-    /// like `quitApp` — killing it would log the user out via launchd respawn
-    /// loops on some setups.
-    static func forceQuitApp(_ row: SwitcherRow) {
-        guard let app = row.app else { return }
-        if app.bundleIdentifier == finderBundleID {
-            return
-        }
+    private static var finderQuitEnabled: Bool {
+        CFPreferencesCopyValue("QuitMenuItem" as CFString, finderBundleID as CFString,
+                               kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? Bool == true
+    }
+
+    /// The panel suppresses a row only after a request was sent successfully.
+    static func quitApp(_ row: SwitcherRow, force: Bool) -> Bool {
+        guard let app = row.app,
+              allowsQuit(bundleID: app.bundleIdentifier, force: force,
+                         finderQuitEnabled: finderQuitEnabled) else { return false }
+
+        if !force { return app.terminate() }
         let pid = app.pid
-        guard pid > 0 else { return }
-        kill(pid, SIGKILL)
+        guard pid > 0 else { return false }
+        return kill(pid, SIGKILL) == 0
     }
 
     // MARK: - Move window between displays / Spaces

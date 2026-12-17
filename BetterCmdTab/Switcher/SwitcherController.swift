@@ -5030,7 +5030,8 @@ final class SwitcherController: SwitcherViewDelegate {
     /// refresh until `handleAppTerminated` fires; a safety timeout un-suppresses
     /// the app if the quit was vetoed (e.g. an unsaved-changes dialog).
     private func quitVisibleTarget(force: Bool) {
-        guard let row = visibleActionTarget, let pid = row.pid else { return }
+        guard let row = visibleActionTarget, let pid = row.pid,
+              Activator.quitApp(row, force: force) else { return }
         exitTabDrill()
         // Record an app-level entry (no document) so a quit app can be relaunched
         // from recently-closed search. Regular apps only — system dialog hosts
@@ -5042,11 +5043,6 @@ final class SwitcherController: SwitcherViewDelegate {
                 title: "",
                 documentPath: nil
             )
-        }
-        if force {
-            Activator.forceQuitApp(row)
-        } else {
-            Activator.quitApp(row)
         }
 
         quittingPids.insert(pid)
