@@ -174,16 +174,25 @@ enum PrivateAPI {
     /// API is unavailable. On macOS 27 `activeSpace()` stays on the focused display until
     /// a click on another one, so a panel on the cursor's monitor listed the focused monitor's windows (#260).
     static func spaceUnderCursor() -> UInt64? {
-        guard let mainConnection = mainConnectionFn,
-              let copyDisplays = copyManagedDisplaySpacesFn,
-              let cursor = CGEvent(source: nil)?.location else { return nil }
+        guard let cursor = CGEvent(source: nil)?.location else { return nil }
         var displayID: CGDirectDisplayID = 0
         var count: UInt32 = 0
         guard CGGetDisplaysWithPoint(cursor, 1, &displayID, &count) == .success, count == 1,
-              let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue(),
+              let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return nil }
+        return managedSpace(identifier: CFUUIDCreateString(nil, uuid) as String)
+    }
+
+    static func menuBarSpace() -> UInt64? {
+        guard let identifier = menuBarIdentifier() else { return nil }
+        return managedSpace(identifier: identifier)
+    }
+
+    private static func managedSpace(identifier: String) -> UInt64? {
+        guard let mainConnection = mainConnectionFn,
+              let copyDisplays = copyManagedDisplaySpacesFn,
               let cfDisplays = copyDisplays(mainConnection())?.takeRetainedValue() else { return nil }
         let displays = (cfDisplays as NSArray).compactMap { $0 as? [String: Any] }
-        return currentSpace(ofDisplay: CFUUIDCreateString(nil, uuid) as String, in: displays)
+        return currentSpace(ofDisplay: identifier, in: displays)
     }
 
     /// The "Current Space" of the `CGSCopyManagedDisplaySpaces` entry for a display UUID.
@@ -261,10 +270,14 @@ enum PrivateAPI {
     /// a live display. CGS/CoreGraphics only (no AppKit) so it is safe to call
     /// off the main thread, where the switcher resolves its target screen.
     static func activeMenuBarDisplayID() -> CGDirectDisplayID? {
+        menuBarIdentifier().flatMap(displayID(forManagedIdentifier:))
+    }
+
+    private static func menuBarIdentifier() -> String? {
         guard let mainConnection = mainConnectionFn,
               let copyMenuBarDisplay = copyActiveMenuBarDisplayFn,
               let identifier = copyMenuBarDisplay(mainConnection())?.takeRetainedValue() else { return nil }
-        return displayID(forManagedIdentifier: identifier as String)
+        return identifier as String
     }
 
     /// Map a SkyLight "Display Identifier" (e.g. from

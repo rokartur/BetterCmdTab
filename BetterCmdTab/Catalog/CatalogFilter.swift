@@ -377,26 +377,42 @@ enum CatalogFilter {
     }
 
     static func resolveSpacesMemoized(_ rows: [SwitcherRow], scope: SpaceScope) -> SpaceResolution {
+        // Keyboard focus can cross displays without a Space-change notification (#337).
+        let current = scope == .currentSpace ? currentDisplaySpace() : nil
         let candidates = Set(rows.lazy.map(\.cgWindowID).filter { $0 != 0 })
         let now = ProcessInfo.processInfo.systemUptime
         let hit = spaceMemo.withLock { memo -> SpaceResolution? in
             guard let cached = memo,
+                  scope != .currentSpace || current.map(cached.res.allowedSpaces.contains) == true,
                   spaceMemoValid(scope: scope, candidates: candidates,
                                  memoScope: cached.scope, memoWids: cached.wids, age: now - cached.at)
             else { return nil }
             return cached.res
         }
         if let hit { return hit }
-        let res = resolveSpaces(rows, scope: scope)
+        let res = resolveSpaces(rows, scope: scope, current: current)
         spaceMemo.withLock { $0 = SpaceMemo(scope: scope, wids: candidates, at: now, res: res) }
         return res
     }
 
-    static func resolveSpaces(_ rows: [SwitcherRow], scope: SpaceScope) -> SpaceResolution {
-        let displayMode = UserDefaults.standard.string(forKey: Preferences.Keys.switcherDisplayMode)
+    private static func currentDisplaySpace() -> UInt64? {
+        let mode = UserDefaults.standard.string(forKey: Preferences.Keys.switcherDisplayMode)
             .flatMap(SwitcherDisplayMode.init(rawValue:)) ?? .mouseCursor
-        let cursorSpace = displayMode == .mouseCursor ? PrivateAPI.spaceUnderCursor() : nil
-        guard let active = cursorSpace ?? PrivateAPI.activeSpace() else { return .unavailable }
+        return displaySpace(mode, cursor: PrivateAPI.spaceUnderCursor(), menuBar: PrivateAPI.menuBarSpace())
+            ?? PrivateAPI.activeSpace()
+    }
+
+    static func displaySpace(_ mode: SwitcherDisplayMode, cursor: @autoclosure () -> UInt64?,
+                             menuBar: @autoclosure () -> UInt64?) -> UInt64? {
+        switch mode {
+        case .mouseCursor: return cursor()
+        case .activeWindow: return menuBar()
+        case .mainDisplay: return nil
+        }
+    }
+
+    private static func resolveSpaces(_ rows: [SwitcherRow], scope: SpaceScope, current: UInt64?) -> SpaceResolution {
+        guard let active = scope == .currentSpace ? current : PrivateAPI.activeSpace() else { return .unavailable }
         var allowed: Set<UInt64> = [active]
         if scope == .visibleSpaces {
             allowed.formUnion(PrivateAPI.visibleSpaces())
