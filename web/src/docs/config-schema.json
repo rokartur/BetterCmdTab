@@ -183,6 +183,10 @@
       ],
       "type" : "string"
     },
+    "dockPreviews" : {
+      "description" : "Show window previews when hovering over an application in the Dock.",
+      "type" : "boolean"
+    },
     "excludedBundleIDs" : {
       "description" : "Legacy always-hidden bundle IDs, folded into appExceptions at launch. Edit appExceptions instead.",
       "items" : {

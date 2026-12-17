@@ -83,6 +83,25 @@ final class SwitcherController: SwitcherViewDelegate {
     private let tabMRU = BrowserTabMRUTracker()
     private lazy var tabFocusObserver = BrowserTabFocusObserver(tracker: tabMRU)
     private let cache = AppCatalogCache()
+    private var dockPreviews: DockPreviews?
+
+    private func configureDockPreviews(_ enabled: Bool) {
+        dockPreviews?.stop()
+        dockPreviews = nil
+        guard enabled, !accessibilityRevoked else { return }
+        dockPreviews = DockPreviews { [weak self] url in
+            guard let self, phase == .idle else { return [] }
+            // Dock URLs can omit the directory slash. Include every instance of that bundle.
+            let path = url.path
+            var windows: [SwitcherRow] = []
+            for entry in cache.entries.values where entry.app.bundleURL?.path == path && !entry.app.isTerminated {
+                windows += entry.windows.map { SwitcherRow.from(app: entry.app, window: $0) }
+            }
+            guard !windows.isEmpty else { return [] }
+            return CatalogFilter.filteredRows(windows, CatalogFilter.config()).filter { $0.window != nil && $0.cgWindowID != 0 }
+        }
+    }
+
     /// Live-refreshes Dock badges (unread counts) and the Handoff row while the
     /// panel is open. Armed only between reveal and close, so it costs nothing when
     /// the switcher is shut.
@@ -711,6 +730,10 @@ final class SwitcherController: SwitcherViewDelegate {
         mru.start()
         windowMRU.start()
         cache.start(mru: mru)
+        Preferences.shared.$dockPreviews
+            .removeDuplicates()
+            .sink { [weak self] in self?.configureDockPreviews($0) }
+            .store(in: &cancellables)
         // Focus changes don't change any app's window set, so the cache routes
         // them here instead of paying a full per-pid AX re-scan: just nudge the
         // per-app window-MRU so the next reveal orders windows correctly.
@@ -1657,6 +1680,7 @@ final class SwitcherController: SwitcherViewDelegate {
         // already be open so a fresh revoke during the retry window still tears the
         // tap down and restores native ⌘Tab (else: dead switcher).
         accessibilityRevoked = false
+        configureDockPreviews(Preferences.shared.dockPreviews)
         // A re-grant is an authoritative recovery boundary: cancel any pending
         // storm/boot retry so it can't fire after this and double-install.
         hotkeyTapRetryWork?.cancel()
@@ -1691,6 +1715,7 @@ final class SwitcherController: SwitcherViewDelegate {
         // (`reinstallHotkeyTap` clears this latch on re-grant).
         guard !accessibilityRevoked else { return }
         accessibilityRevoked = true
+        configureDockPreviews(false)
         // Revoke is an authoritative recovery boundary: kill any in-flight tap
         // install retry and reset its budget so a stale retry can't resurrect a
         // tap mid-revoke or double-install after the next re-grant, and so a
@@ -1894,6 +1919,7 @@ final class SwitcherController: SwitcherViewDelegate {
         holdMonitorRunning = false
         dockBadgeObserver.stop()
         tabFocusObserver.setEnabled(false)
+        configureDockPreviews(false)
         cache.stop()
         mru.stop()
         windowMRU.stop()
@@ -2068,6 +2094,7 @@ final class SwitcherController: SwitcherViewDelegate {
                     RowLabels.setOffHandLetters([])
                     RowLabels.setHomeRowLetters([])
                 } else {
+                    dockPreviews?.dismiss()
                     RowLabels.setOffHandLetters(sessionOffHandLetters())
                     RowLabels.setHomeRowLetters(Preferences.shared.homeRowLetterHints ? KeyboardLayout.lettersByReach() : [])
                     if !handingOffWindowPick { Activator.beginActivation() }

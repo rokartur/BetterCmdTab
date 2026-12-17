@@ -58,6 +58,7 @@ const sections: { title: string; keys: string[] }[] = [
       "gridMaxColumns",
       "gridSingleRow",
       "adaptivePreviewWidth",
+      "dockPreviews",
     ],
   },
   {
@@ -237,6 +238,7 @@ const sectionTranslationKeys: Record<string, SectionKey> = {
  */
 const defaults: Record<string, string> = {
   adaptivePreviewWidth: "false",
+  dockPreviews: "false",
   animationsEnabled: "true",
   applicationsOnly: "false",
   backdropMaterial: '"hud"',

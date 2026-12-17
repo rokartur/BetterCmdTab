@@ -72,6 +72,7 @@ enum SettingsAnchor {
     // Appearance
     static let appearancePlacement = "appearance.placement"
     static let appearanceLayout = "appearance.layoutSection"
+    static let appearanceDock = "appearance.dockSection"
     static let appearancePreviewWidth = "appearance.previewWidthSection"
     static let appearanceLabels = "appearance.labels"
     static let appearancePanel = "appearance.panel"
@@ -182,6 +183,7 @@ enum SearchID {
     static let verticalPosition = "appearance.verticalPosition"
     static let topOffset = "appearance.topOffset"
     static let layout = "appearance.layout"
+    static let dockPreviews = "appearance.dockPreviews"
     static let adaptivePreviewWidth = "appearance.adaptivePreviewWidth"
     static let size = "appearance.size"
     static let gridColumns = "appearance.gridColumns"
@@ -572,6 +574,8 @@ enum SettingsCatalog {
              String(localized: "Distance from top"), ["top", "offset", "margin", "padding", "gap", "percent", "higher", "lower"]),
         item(SearchID.layout, .appearance, SettingsAnchor.appearanceLayout, String(localized: "Appearance"), String(localized: "Layout"),
              String(localized: "Layout"), ["layout", "grid", "list", "preview"]),
+        item(SearchID.dockPreviews, .appearance, SettingsAnchor.appearanceDock, String(localized: "Appearance"), String(localized: "Dock"),
+             String(localized: "Show window previews when hovering over Dock icons"), ["dock", "preview", "hover", "thumbnail"]),
         item(SearchID.adaptivePreviewWidth, .appearance, SettingsAnchor.appearancePreviewWidth, String(localized: "Appearance"), String(localized: "Previews"),
              String(localized: "Adaptive preview width"), ["preview", "thumbnail", "aspect ratio", "width", "shape", "proportions", "portrait", "ultrawide"]),
         item(SearchID.size, .appearance, SettingsAnchor.appearanceLayout, String(localized: "Appearance"), String(localized: "Layout"),
