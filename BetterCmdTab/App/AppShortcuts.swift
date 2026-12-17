@@ -131,6 +131,8 @@ extension BetterShortcuts.Name {
     /// full-screen before the arrange. Default ⌃⌘⌫.
     static let windowRestorePrevious = Self("windowRestorePrevious", default: .init(.delete, modifiers: [.control, .command]))
 
+    static let spaceSwitcher = Self("spaceSwitcher")
+
     // MARK: Global window-visibility hotkeys
 
     /// Hide every app at once (clear to the desktop) / bring them all back. Live
@@ -178,6 +180,7 @@ extension BetterShortcuts.Name: @retroactive CaseIterable {
     /// Human-readable label used by the recorder's conflict alert.
     var displayName: String {
         switch self {
+        case .spaceSwitcher: return String(localized: "Switch Spaces")
         case .switchApps: return String(localized: "Switch apps")
         case .switchWindows: return String(localized: "Switch windows")
         default:

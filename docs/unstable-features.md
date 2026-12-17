@@ -41,5 +41,6 @@ Exception: Newly launched apps was added by #311.
 | Mouse release (`SwitcherPanesViewController.swift`) | `Switcher.clickOnMouseUp` | none | No report of a click that activates the wrong row, or none, for 2 stable releases |
 | Current app, per shortcut (`ShortcutOptionsFormView.swift`) | `excludeCurrentApp` in `Switcher.shortcutOverrides` | none | No report of the current app listed, or another app missing, under a shortcut with the option on for 2 stable releases |
 | Show as one entry, per app (`AppRuleRow.swift`, notice in the info text) | `groupWindows` in `Switcher.appExceptions` | none | No report of a grouped app listed as several entries, or activating the wrong window, for 2 stable releases |
+| Switch Spaces (#309) | BetterShortcuts `spaceSwitcher` | none | Correct selection and activation across displays for 2 stable releases |
 
 The release skill (`.agents/skills/release/SKILL.md`, step 2) reviews this table before every stable release.

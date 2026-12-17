@@ -806,6 +806,7 @@ final class SwitcherController: SwitcherViewDelegate {
             }
             self.handle(event)
         }
+        syncSpaceShortcuts()
         // Scoped-shortcut triggers open the switcher pre-filtered (#3).
         ScopedSwitch.onTrigger = { [weak self] id, scope, name in
             self?.openScoped(id: id, scope: scope, shortcutName: name)
@@ -851,6 +852,7 @@ final class SwitcherController: SwitcherViewDelegate {
         .receive(on: DispatchQueue.main)
         .sink { [weak self] _ in
             guard let self else { return }
+            syncSpaceShortcuts()
             pushHotkeyConfig()
             pushPanelKeyBindings()
             pushWindowMgmtBindings()
@@ -1867,7 +1869,15 @@ final class SwitcherController: SwitcherViewDelegate {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: work)
     }
 
+    private func syncSpaceShortcuts() {
+        SpacePanel.install { [weak self] in
+            guard let self, phase == .idle, AccessibilityCheck.isTrusted else { return nil }
+            return cache
+        }
+    }
+
     func shutdown() {
+        SpacePanel.uninstall()
         guard !didShutdown else { return }
         didShutdown = true
 

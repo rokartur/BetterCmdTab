@@ -41,6 +41,7 @@ enum SettingsAnchor {
     // Window Shortcuts — every global hotkey that does not open the switcher.
     static let directActivation = "windowShortcuts.directActivation"
     static let directActivationCycle = "windowShortcuts.directActivationCycle"
+    static let spaces = "windowShortcuts.spaces"
     static let windowArrange = "windowShortcuts.arrange"
     static let windowAll = "windowShortcuts.all"
     // Trackpad
@@ -109,6 +110,7 @@ enum SearchID {
     // Window Shortcuts, Trackpad
     static let directActivation = "windowShortcuts.directActivation"
     static let directActivationCyclesWindows = "windowShortcuts.directActivationCyclesWindows"
+    static let spaceSwitcher = "windowShortcuts.spaceSwitcher"
     static let windowMgmt = "windowShortcuts.windowMgmt"
     static let cycleTileWidths = "windowShortcuts.cycleTileWidths"
     static let hideAllWindows = "windowShortcuts.hideAllWindows"
@@ -408,6 +410,8 @@ enum SettingsCatalog {
              ["direct activation", "hotkey", "shortcut", "activate", "focus app", "jump to app"]),
         item(SearchID.directActivationCyclesWindows, .windowShortcuts, SettingsAnchor.directActivationCycle, String(localized: "Window Shortcuts"), String(localized: "Repeat presses"),
              String(localized: "Cycle app windows"), ["cycle", "windows", "next window", "press again", "repeat", "direct activation"]),
+        item(SearchID.spaceSwitcher, .windowShortcuts, SettingsAnchor.spaces, String(localized: "Window Shortcuts"), String(localized: "Spaces"),
+             String(localized: "Switch Spaces"), ["desktop", "space", "mission control", "shortcut"]),
         // Window Shortcuts · Arrange window
         item(SearchID.windowMgmt, .windowShortcuts, SettingsAnchor.windowArrange, String(localized: "Window Shortcuts"), String(localized: "Arrange window"),
              String(localized: "Arrange the focused window"),
