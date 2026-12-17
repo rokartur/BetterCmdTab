@@ -20,38 +20,61 @@ final class SpacePanel: NSPanel {
     var loading = false
     override var canBecomeKey: Bool { true }
 
-    private static var installed = false
+    private static var installed = Set<BetterShortcuts.Name>()
+    var overview: OverviewGrid?
+    private var requested = Set<CGWindowID>()
+
+    // Both the global tap and Carbon fallback receive arrangement chords
+    // before AppKit. Never let a disabled action fall through to another app.
+    static func routeArrangement(_ arrangement: WindowArrangement) -> Bool {
+        guard let session else { return false }
+        if let overview = session.overview {
+            overview.arrange(arrangement)
+        } else if let binding = WindowManagement.arrangementByName.first(where: { $0.1 == arrangement }),
+                  let shortcut = BetterShortcuts.getShortcut(for: binding.0),
+                  let delta = DesktopLayout.arrowStep(keyCode: shortcut.carbonKeyCode) {
+            session.move(by: delta)
+        }
+        return true
+    }
 
     static func uninstall() {
         session?.finish()
-        if installed { BetterShortcuts.removeHandler(for: .spaceSwitcher) }
-        installed = false
+        for name in installed { BetterShortcuts.removeHandler(for: name) }
+        installed.removeAll()
     }
 
     static func install(catalog: @escaping () -> AppCatalogCache?) {
-        let name = BetterShortcuts.Name.spaceSwitcher
-        guard BetterShortcuts.getShortcut(for: name) != nil, !BetterShortcuts.isBoundToReservedTriggerChord(name) else {
-            uninstall()
-            return
+        for name in [BetterShortcuts.Name.spaceSwitcher, .windowOverview] {
+            if BetterShortcuts.getShortcut(for: name) != nil, !BetterShortcuts.isBoundToReservedTriggerChord(name) {
+                if installed.insert(name).inserted { register(name, catalog: catalog) }
+            } else if installed.remove(name) != nil {
+                BetterShortcuts.removeHandler(for: name)
+            }
         }
-        guard !installed else { return }
-        installed = true
+    }
+
+    private static func register(_ name: BetterShortcuts.Name, catalog: @escaping () -> AppCatalogCache?) {
         BetterShortcuts.onKeyDown(for: name) {
             MainActor.assumeIsolated {
                 if let session {
-                    session.move(by: 1)
+                    if name == .spaceSwitcher { session.move(by: 1) }
                     return
                 }
                 guard let cache = catalog(), let shortcut = BetterShortcuts.getShortcut(for: name),
                       let layout = PrivateAPI.focusedDesktop(),
                       let screen = SwitcherPanel.screen(forDisplayID: layout.display) else { return }
-                let panel = SpacePanel(layout: layout, screen: screen, catalog: cache)
+                let panel = SpacePanel(layout: layout, screen: screen, catalog: cache, fullscreen: name == .windowOverview)
                 session = panel
                 panel.makeKeyAndOrderFront(nil)
                 if cache.hasCompletedFullScan {
                     panel.reload()
                 } else {
                     cache.scheduleFullRefresh { [weak panel] in panel?.reload() }
+                }
+                if let overview = panel.overview {
+                    overview.start()
+                    return
                 }
                 panel.hold.onRelease = { [weak panel] in panel?.commit() }
                 panel.hold.start(mask: CGEventFlags(rawValue: UInt64(shortcut.modifiers.rawValue))
@@ -60,7 +83,7 @@ final class SpacePanel: NSPanel {
         }
     }
 
-    private init(layout: DesktopLayout, screen: NSScreen, catalog: AppCatalogCache) {
+    private init(layout: DesktopLayout, screen: NSScreen, catalog: AppCatalogCache, fullscreen: Bool) {
         self.layout = layout
         self.catalog = catalog
         selected = layout.current
@@ -68,9 +91,13 @@ final class SpacePanel: NSPanel {
         let width = min(max(148, 240 * CGFloat(prefs.panelScalePercent) / 100), screen.visibleFrame.width - 32)
         tileSize = CGSize(width: width, height: min(width * screen.frame.height / screen.frame.width, screen.visibleFrame.height * 0.6) + 60)
         let total = width * CGFloat(layout.spaces.count)
-        let size = CGSize(width: min(total + 24, screen.visibleFrame.width), height: tileSize.height + 24)
-        let frame = CGRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.midY - size.height / 2, width: size.width, height: size.height)
+        let size = fullscreen ? screen.frame.size : CGSize(width: min(total + 24, screen.visibleFrame.width), height: tileSize.height + 24)
+        let frame = fullscreen ? screen.frame : CGRect(x: screen.visibleFrame.midX - size.width / 2, y: screen.visibleFrame.midY - size.height / 2, width: size.width, height: size.height)
         super.init(contentRect: frame, styleMask: .nonactivatingPanel, backing: .buffered, defer: false)
+        isFloatingPanel = true
+        acceptsMouseMovedEvents = true
+        hidesOnDeactivate = false
+        animationBehavior = .none
         level = .popUpMenu
         collectionBehavior = SwitcherPanel.canonicalCollectionBehavior
         isOpaque = false
@@ -99,7 +126,10 @@ final class SpacePanel: NSPanel {
             effect.addSubview(canvas)
             contentView = effect
         }
-        strip.frame = CGRect(x: 12, y: size.height - tileSize.height - 12, width: size.width - 24, height: tileSize.height)
+        let safeTop = fullscreen ? screen.safeAreaInsets.top + 52 : 0
+        let stripWidth = min(total, size.width - 24)
+        strip.frame = CGRect(x: (size.width - stripWidth) / 2, y: size.height - tileSize.height - 12 - safeTop,
+                             width: stripWidth, height: tileSize.height)
         strip.drawsBackground = false
         tiles.frame.size = CGSize(width: total, height: tileSize.height)
         strip.documentView = tiles
@@ -110,6 +140,7 @@ final class SpacePanel: NSPanel {
             tile.index = i
             tiles.addSubview(tile)
         }
+        if fullscreen { overview = OverviewGrid(panel: self, size: size, top: safeTop) }
         move(by: 0)
         if previews {
             WindowThumbnailCache.shared.setReadyHandler({ [weak self] _ in self?.redraw() }, for: self)
@@ -121,8 +152,9 @@ final class SpacePanel: NSPanel {
         loading = true
         var options = ShortcutOverride()
         options.spaceScope = .allSpaces
-        let list = catalog.rows(orderedBy: [], filter: CatalogFilter.overlay(CatalogFilter.config(), options))
-        let snapshot = Dictionary(list.filter { $0.cgWindowID != 0 }.map { ($0.cgWindowID, $0) }, uniquingKeysWith: { first, _ in first })
+        let config = CatalogFilter.overlay(CatalogFilter.config(), options)
+        let list = catalog.rows(orderedBy: [], filter: config)
+        let snapshot = Dictionary(list.filter { $0.cgWindowID != 0 && (config.showMinimized || !$0.isMinimized) }.map { ($0.cgWindowID, $0) }, uniquingKeysWith: { first, _ in first })
         let ids = Array(snapshot.keys)
         Task { [weak self] in
             let model = await Task.detached(priority: .userInitiated) { DesktopWindows.read(ids) }.value
@@ -130,10 +162,11 @@ final class SpacePanel: NSPanel {
             loading = false
             rows = snapshot
             windows = model
+            overview?.update()
             redraw()
             if previews {
                 let spaces = Set(layout.spaces.map(\.id))
-                for (id, membership) in model.membership where !spaces.isDisjoint(with: membership) {
+                for (id, membership) in model.membership where !spaces.isDisjoint(with: membership) && requested.insert(id).inserted {
                     WindowThumbnailCache.shared.request(wid: id, pixelHeight: 360)
                 }
             }
@@ -141,18 +174,24 @@ final class SpacePanel: NSPanel {
     }
 
     func redraw() {
+        overview?.refreshImages()
         tiles.subviews.forEach { $0.needsDisplay = true }
     }
 
     func move(by delta: Int) {
         selected = layout.step(selected, by: delta)
+        overview?.update()
         tiles.scrollToVisible(tiles.subviews[selected].frame)
         redraw()
     }
 
     func choose(_ index: Int) {
-        selected = index
-        commit()
+        if let overview {
+            overview.selectSpace(index)
+        } else {
+            selected = index
+            commit()
+        }
     }
 
     func commit() {
@@ -166,6 +205,7 @@ final class SpacePanel: NSPanel {
     func finish() {
         guard Self.session === self else { return }
         Self.session = nil
+        overview?.stop()
         hold.stop()
         if previews { WindowThumbnailCache.shared.setReadyHandler(nil, for: self) }
         orderOut(nil)
@@ -178,14 +218,18 @@ final class SpacePanel: NSPanel {
 
     override func sendEvent(_ event: NSEvent) {
         guard event.type == .keyDown else { return super.sendEvent(event) }
+        if let overview {
+            if !overview.handle(event) { super.sendEvent(event) }
+            return
+        }
         switch event.keyCode {
         case 53: finish()
         case 36, 76: commit()
         case 48: move(by: event.modifierFlags.contains(.shift) ? -1 : 1)
-        case 123, 126: move(by: -1)
-        case 124, 125: move(by: 1)
         default:
-            if let number = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(number), number <= layout.spaces.count {
+            if let delta = DesktopLayout.arrowStep(keyCode: Int(event.keyCode)) {
+                move(by: delta)
+            } else if let number = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(number), number <= layout.spaces.count {
                 choose(number - 1)
             }
         }

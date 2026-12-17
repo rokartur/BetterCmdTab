@@ -18,6 +18,14 @@ import Testing
         #expect(DesktopLayout.resolve(displays, active: 99) { _ in 1 } == nil)
     }
 
+    @Test func navigationWithGlobalArrangementChords() {
+        #expect(DesktopLayout.arrowStep(keyCode: 123) == -1)
+        #expect(DesktopLayout.arrowStep(keyCode: 124) == 1)
+        #expect(DesktopLayout.arrowStep(keyCode: 125) == 1)
+        #expect(DesktopLayout.arrowStep(keyCode: 126) == -1)
+        #expect(DesktopLayout.arrowStep(keyCode: 48) == nil)
+    }
+
     @Test func stickyAndUnknownMembership() {
         let windows = DesktopWindows(order: [4, 2, 1], membership: [4: [7, 9], 2: [9]])
         #expect(windows.windows(on: 7) == [4])

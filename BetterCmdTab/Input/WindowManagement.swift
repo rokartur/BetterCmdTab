@@ -34,7 +34,7 @@ enum WindowManagement {
         for (name, arrangement) in arrangementByName {
             BetterShortcuts.onKeyDown(for: name) {
                 MainActor.assumeIsolated {
-                    Activator.arrangeFrontmostWindow(arrangement)
+                    if !SpacePanel.routeArrangement(arrangement) { Activator.arrangeFrontmostWindow(arrangement) }
                 }
             }
         }
@@ -61,7 +61,7 @@ enum WindowManagement {
     }
 
     /// Map each window-management shortcut name to the arrangement it performs.
-    private static var arrangementByName: [(BetterShortcuts.Name, WindowArrangement)] {
+    static var arrangementByName: [(BetterShortcuts.Name, WindowArrangement)] {
         [
             (.windowTileLeft, .tileLeftHalf),
             (.windowTileRight, .tileRightHalf),
