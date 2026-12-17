@@ -11,3 +11,13 @@ struct AppsPickerTests {
         #expect(!AppsPickerSheetViewController.includesRunningApp(policy: .prohibited, hasWindow: true))
     }
 }
+
+@Suite("Steam window presentation")
+struct SteamWindowPresentationTests {
+    @Test func onlySteamHelperUsesParentBranding() {
+        #expect(SwitcherRow.isSteamHelper("com.valvesoftware.steam.helper"))
+        #expect(!SwitcherRow.isSteamHelper("com.valvesoftware.steam"))
+        #expect(!SwitcherRow.isSteamHelper("com.example.helper"))
+        #expect(!SwitcherRow.isSteamHelper(nil))
+    }
+}

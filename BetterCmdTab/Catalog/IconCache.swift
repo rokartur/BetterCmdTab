@@ -103,7 +103,12 @@ enum IconCache {
     }
 
     private static func dockIcon(of app: NSRunningApplication) -> NSImage? {
-        DockTileIcon.image(bundleIdentifier: app.bundleIdentifier, bundleURL: app.bundleURL) ?? app.icon
+        let bundleID = app.bundleIdentifier
+        if SwitcherRow.isSteamHelper(bundleID),
+           let steam = NSRunningApplication.runningApplications(withBundleIdentifier: "com.valvesoftware.steam").first {
+            return steam.icon ?? app.icon
+        }
+        return DockTileIcon.image(bundleIdentifier: bundleID, bundleURL: app.bundleURL) ?? app.icon
     }
 
     static func clear() {
