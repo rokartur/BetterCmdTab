@@ -208,6 +208,29 @@ final class HotkeyTap: @unchecked Sendable {
     /// capturing — required because system-reserved chords like ⌘Tab never reach
     /// an in-app NSEvent monitor, so the recorder must be fed from the tap.
     private let recordingFlag = OSAllocatedUnfairLock<Bool>(initialState: false)
+
+    // macOS stores previous/next input source as symbolic hotkeys 60/61.
+    // Read them with the layout, never from the tap thread (#344).
+    struct InputSourceShortcut: Sendable {
+        let key: Int64
+        let modifiers: CGEventFlags
+
+        static func read(_ settings: [String: Any]) -> [Self] {
+            ["60", "61"].compactMap { id in
+                guard let entry = settings[id] as? [String: Any] else {
+                    return Self(key: spaceKey, modifiers: id == "60" ? .maskControl : [.maskControl, .maskAlternate])
+                }
+                guard entry["enabled"] as? Bool == true,
+                      let value = entry["value"] as? [String: Any],
+                      let parameters = value["parameters"] as? [Int64], parameters.count == 3,
+                      parameters[2] > 0 else { return nil }
+                return Self(key: parameters[1], modifiers: CGEventFlags(rawValue: UInt64(parameters[2])))
+            }
+        }
+    }
+
+    private let inputSourceShortcuts = OSAllocatedUnfairLock(initialState: InputSourceShortcut.read([:]))
+
     /// When true the switcher is in fuzzy-search mode: printable keys (incl.
     /// space and the w/m/h/q action letters) become query text and Delete
     /// becomes backspace, instead of driving navigation/actions.
@@ -1032,8 +1055,15 @@ final class HotkeyTap: @unchecked Sendable {
         searchModeFlag.withLock { $0 }
     }
 
+    func setInputSourceShortcuts(_ shortcuts: [InputSourceShortcut]) {
+        inputSourceShortcuts.withLock { $0 = shortcuts }
+    }
+
     @MainActor
     func loadKeyboardLayout() {
+        let settings = CFPreferencesCopyAppValue("AppleSymbolicHotKeys" as CFString,
+                                                 "com.apple.symbolichotkeys" as CFString) as? [String: Any]
+        setInputSourceShortcuts(InputSourceShortcut.read(settings ?? [:]))
         // Failure branches are logged inside currentOrFallbackLayoutData();
         // keep the previous cache (possibly nil) rather than clearing it.
         guard let data = KeyboardLayout.currentOrFallbackLayoutData() else { return }
@@ -1484,6 +1514,14 @@ final class HotkeyTap: @unchecked Sendable {
                     case special.search:
                         deliver(.toggleSearch); return nil
                     default:
+                        // Match the actual chord, including any switcher hold modifier.
+                        // macOS receives the original event, so it must see the same flags.
+                        let modifiers = flags.intersection(Self.triggerComparableMask.union(.maskSecondaryFn))
+                        if inputSourceShortcuts.withLock({ shortcuts in
+                            shortcuts.contains { $0.key == keyCode && $0.modifiers == modifiers }
+                        }) {
+                            return Unmanaged.passUnretained(event)
+                        }
                         // Modifier-aware translation, so a character that needs
                         // ⇧/⌥ on the active layout (digits on French AZERTY, a
                         // shifted `/`) types what the user actually pressed —
