@@ -105,18 +105,17 @@ struct CGWindowSnapshot {
 }
 
 enum WindowEnumerator {
-    /// 1024 covers fullscreen windows that get allocated late in the AX
-    /// element id space. With CG hint + early-exit the scan typically stops
-    /// well before this cap.
-    private static let bruteForceLimit: UInt64 = 1024
+    /// Waterfox can allocate a window token around 1518 (#354). Allow
+    /// sparse, higher ids while keeping the same deadline for dense AX trees.
+    static let bruteForceIDs: Range<UInt64> = 0..<4096
     /// Wall-clock cap on the brute-force scan. Guards the case where the CG hint
     /// contains a window id the AX API can never resolve to an element (layer-0
     /// composited overlays etc.): the `isSubset` early-exit can then never fire,
-    /// so without this bound the loop probes all 1024 ids — each up to a 0.025s
+    /// so without this bound the loop probes every id — each up to a 0.025s
     /// AX IPC, seconds of a pinned core, on every refresh/bump for that pid.
     /// Time is the honest bound because only *resolvable* ids cost an IPC: an
     /// unused id returns nil instantly, so a sparse id space is cheap to sweep
-    /// in full (a 6-tab Ghostty spanning ids 57…623 scans all 1024 in ~20ms).
+    /// in full.
     /// An id-gap budget cut those sparse-but-valid windows off instead.
     private static let bruteForceTimeBudget: TimeInterval = 0.25
     private static let preFilterTimeout: Float = 0.025
@@ -277,7 +276,7 @@ enum WindowEnumerator {
     /// windows-list pass missed: wids already proven AX-unresolvable
     /// (`knownUncoverable`, memoized by a prior full sweep) are subtracted
     /// first, so a permanently-unresolvable surface (HUD/NSPanel/sheet sized
-    /// like a window) can no longer force a fresh 256-id sweep on every refresh.
+    /// like a window) can no longer force a fresh sweep on every refresh.
     /// Pure — the testable decision seam. Empty hint ⇒ false (nothing to find).
     static func needsBruteScan(
         isRegularApp: Bool,
@@ -371,9 +370,7 @@ enum WindowEnumerator {
         // windows for this pid (the snapshot uses `.optionAll`, so fullscreen and
         // other-Space windows are already covered). The brute-force token scan
         // would only rediscover windows that have a CGWindowID, so there is
-        // nothing for it to find — skip it instead of probing 1024 ids for
-        // nothing. Brute-scan stays gated to the real case: a CG hint the AX
-        // window list didn't fully cover.
+        // nothing for it to find — skip it.
         let needBruteScan = needsBruteScan(
             isRegularApp: isRegularApp,
             expectedCGWindowIDs: expectedCGWindowIDs,
@@ -387,15 +384,7 @@ enum WindowEnumerator {
                 kAXDialogSubrole as String,
             ]
             let deadline = ProcessInfo.processInfo.systemUptime + bruteForceTimeBudget
-            for axId: UInt64 in 0..<bruteForceLimit {
-                // Early exit once every *coverable* CG-hint window is found.
-                // Known-uncoverable wids are excluded so a memoized unresolvable
-                // surface can't keep the loop spinning to the stale budget on the
-                // one re-sweep an expected-set change still triggers.
-                if !expectedCGWindowIDs.isEmpty,
-                   expectedCGWindowIDs.subtracting(knownUncoverable).isSubset(of: seenByWid) {
-                    break
-                }
+            for axId in bruteForceIDs {
                 // Wasted-work bound: an unresolvable CG id keeps `isSubset` from
                 // ever completing, so cap the sweep by the time it actually costs.
                 if ProcessInfo.processInfo.systemUptime > deadline {
@@ -438,6 +427,14 @@ enum WindowEnumerator {
                 }
 
                 appendIfNew(e)
+                // Coverage can change only here. Avoid set subtraction on
+                // every unused token in a sparse AX tree.
+                if !needsBruteScan(
+                    isRegularApp: isRegularApp,
+                    expectedCGWindowIDs: expectedCGWindowIDs,
+                    coveredWids: seenByWid,
+                    knownUncoverable: knownUncoverable
+                ) { break }
             }
         }
 

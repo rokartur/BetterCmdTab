@@ -6,6 +6,23 @@ import Testing
 
 @Suite("WindowEnumerator")
 struct WindowEnumeratorTests {
+    @Test func scanIncludesHighWaterfoxTokenAndRemainsBounded() {
+        let ids = WindowEnumerator.bruteForceIDs
+        #expect(ids.contains(0))
+        #expect(ids.contains(1518))
+        #expect(ids.contains(4095))
+        #expect(!ids.contains(4096))
+    }
+
+    @Test func scanStopsWhenOnlyMemoizedGapsRemain() {
+        let expected: Set<CGWindowID> = [10, 20, 30]
+        #expect(WindowEnumerator.needsBruteScan(
+            isRegularApp: true, expectedCGWindowIDs: expected, coveredWids: [10], knownUncoverable: [30]
+        ))
+        #expect(!WindowEnumerator.needsBruteScan(
+            isRegularApp: true, expectedCGWindowIDs: expected, coveredWids: [10, 20], knownUncoverable: [30]
+        ))
+    }
 
     // MARK: - cgWindowBucket
 
