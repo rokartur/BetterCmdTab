@@ -25,6 +25,14 @@ struct DesktopLayout {
         return nil
     }
 
+    static func arrowStep(keyCode: Int) -> Int? {
+        switch keyCode {
+        case 123, 126: -1
+        case 124, 125: 1
+        default: nil
+        }
+    }
+
     func step(_ index: Int, by delta: Int) -> Int {
         (index + delta % spaces.count + spaces.count) % spaces.count
     }

@@ -28,6 +28,8 @@ final class ShortcutsSettingsViewController: SettingsTabViewController {
         spaces.addUnstableNotice()
         addRow(to: spaces, title: String(localized: "Switch Spaces"),
                accessory: BetterShortcuts.RecorderCocoa(for: .spaceSwitcher, policy: .reservedRejecting), searchItemID: SearchID.spaceSwitcher)
+        addRow(to: spaces, title: String(localized: "Overview"),
+               accessory: BetterShortcuts.RecorderCocoa(for: .windowOverview, policy: .reservedRejecting), searchItemID: SearchID.windowOverview)
         buildArrangeSection()
         buildAllWindowsSection()
         addRelatedSection([(String(localized: "Shortcuts that open the switcher"), SettingsTabID.switcherShortcuts)])

@@ -142,6 +142,7 @@ extension BetterShortcuts.Name {
     /// unasked (and risking a clash with a system or app shortcut). Not part of
     /// `windowMgmt`, so the CGEvent tap's chord map ignores them — they're plain
     /// global hotkeys, not in-switcher chords.
+    static let windowOverview = Self("windowOverview")
     static let hideAllWindows = Self("hideAllWindows")
     static let showAllWindows = Self("showAllWindows")
 
@@ -181,6 +182,7 @@ extension BetterShortcuts.Name: @retroactive CaseIterable {
     var displayName: String {
         switch self {
         case .spaceSwitcher: return String(localized: "Switch Spaces")
+        case .windowOverview: return String(localized: "Overview")
         case .switchApps: return String(localized: "Switch apps")
         case .switchWindows: return String(localized: "Switch windows")
         default:

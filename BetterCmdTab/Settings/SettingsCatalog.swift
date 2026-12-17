@@ -112,6 +112,7 @@ enum SearchID {
     static let directActivation = "windowShortcuts.directActivation"
     static let directActivationCyclesWindows = "windowShortcuts.directActivationCyclesWindows"
     static let spaceSwitcher = "windowShortcuts.spaceSwitcher"
+    static let windowOverview = "windowShortcuts.windowOverview"
     static let windowMgmt = "windowShortcuts.windowMgmt"
     static let cycleTileWidths = "windowShortcuts.cycleTileWidths"
     static let hideAllWindows = "windowShortcuts.hideAllWindows"
@@ -414,6 +415,8 @@ enum SettingsCatalog {
              String(localized: "Cycle app windows"), ["cycle", "windows", "next window", "press again", "repeat", "direct activation"]),
         item(SearchID.spaceSwitcher, .windowShortcuts, SettingsAnchor.spaces, String(localized: "Window Shortcuts"), String(localized: "Spaces"),
              String(localized: "Switch Spaces"), ["desktop", "space", "mission control", "shortcut"]),
+        item(SearchID.windowOverview, .windowShortcuts, SettingsAnchor.spaces, String(localized: "Window Shortcuts"), String(localized: "Spaces"),
+             String(localized: "Overview"), ["desktop", "space", "mission control", "shortcut"]),
         // Window Shortcuts · Arrange window
         item(SearchID.windowMgmt, .windowShortcuts, SettingsAnchor.windowArrange, String(localized: "Window Shortcuts"), String(localized: "Arrange window"),
              String(localized: "Arrange the focused window"),

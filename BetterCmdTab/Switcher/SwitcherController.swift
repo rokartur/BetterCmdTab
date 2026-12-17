@@ -5024,7 +5024,7 @@ final class SwitcherController: SwitcherViewDelegate {
         } else {
             // Switcher closed: the global tap chord delivered this. Act on the
             // live frontmost window — no panel is up, so it's the user's app.
-            Activator.arrangeFrontmostWindow(arrangement)
+            if !SpacePanel.routeArrangement(arrangement) { Activator.arrangeFrontmostWindow(arrangement) }
         }
     }
 
