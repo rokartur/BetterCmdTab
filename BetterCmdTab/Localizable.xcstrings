@@ -16921,58 +16921,7 @@
         }
       }
     },
-    "Press Tile left / Tile right again to step the window through ½ → ⅔ → ⅓ of the screen on that side." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drücke „Linke Hälfte“ / „Rechte Hälfte“ erneut, um das Fenster auf dieser Seite durch ½ → ⅔ → ⅓ des Bildschirms zu schalten."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pulsa de nuevo «Mitad izquierda» / «Mitad derecha» para recorrer la ventana por ½ → ⅔ → ⅓ de la pantalla en ese lado."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Appuyez de nouveau sur Moitié gauche / Moitié droite pour faire passer la fenêtre par ½ → ⅔ → ⅓ de l’écran de ce côté."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "「左半分に配置」/「右半分に配置」をもう一度押すと、ウインドウの幅がその側の画面の ½ → ⅔ → ⅓ と切り替わります。"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Naciśnij ponownie Lewa połowa / Prawa połowa, aby przesuwać okno przez ½ → ⅔ → ⅓ ekranu po tej stronie."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Повторно нажимайте «В левую половину» или «В правую половину», чтобы последовательно менять ширину окна на этой стороне: ½ → ⅔ → ⅓ экрана."
-          }
-        },
-        "uk" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Натискайте «У ліву половину» або «У праву половину» ще раз, щоб змінювати ширину вікна з цього боку: ½ → ⅔ → ⅓ екрана."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再次按“平铺到左侧/右侧”可让窗口在该侧的 ½ → ⅔ → ⅓ 屏幕宽度之间切换。"
-          }
-        }
-      }
-    },
+
     "Press an app's shortcut again while the app is in front to step through its windows." : {
       "localizations" : {
         "de" : {
@@ -18273,6 +18222,59 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新打开最近关闭项"
+          }
+        }
+      }
+    },
+    "Repeat a half-screen shortcut to cycle through ½ → ⅔ → ⅓ of the screen width or height." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke den Kurzbefehl für eine Bildschirmhälfte erneut, um zwischen ½ → ⅔ → ⅓ der Bildschirmbreite oder -höhe zu wechseln."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repite el atajo de media pantalla para alternar entre ½ → ⅔ → ⅓ del ancho o alto de la pantalla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répétez le raccourci de demi-écran pour parcourir ½ → ⅔ → ⅓ de la largeur ou de la hauteur de l’écran."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面を半分に分割するショートカットを繰り返すと、画面の幅または高さが ½ → ⅔ → ⅓ と切り替わります。"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powtarzaj skrót dla połowy ekranu, aby zmieniać szerokość lub wysokość okna w cyklu ½ → ⅔ → ⅓ ekranu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторяйте сочетание клавиш для половины экрана, чтобы менять размер окна по циклу ½ → ⅔ → ⅓ ширины или высоты экрана."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторюйте сполучення клавіш для половини екрана, щоб змінювати розмір вікна за циклом ½ → ⅔ → ⅓ ширини або висоти екрана."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重复按下半屏快捷键，依次将窗口调整为屏幕宽度或高度的 ½ → ⅔ → ⅓。"
           }
         }
       }

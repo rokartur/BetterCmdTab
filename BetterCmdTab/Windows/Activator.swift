@@ -25,12 +25,13 @@ enum WindowArrangement {
     case maximize
     case center
 
-    /// Side a repeated-press width cycle applies to, or nil if this arrangement
-    /// isn't a left/right half (top/bottom halves, corners and maximize/center never width-cycle).
+    /// Edge to keep fixed while cycling a half-screen tile.
     var cyclingSide: TileSide? {
         switch self {
         case .tileLeftHalf: return .left
         case .tileRightHalf: return .right
+        case .tileTopHalf: return .top
+        case .tileBottomHalf: return .bottom
         default: return nil
         }
     }
@@ -67,16 +68,20 @@ enum WindowArrangement {
         }
     }
 
-    // MARK: - Repeated-press width cycle (½ → ⅔ → ⅓)
+    // MARK: - Repeated-press tile cycle (½ → ⅔ → ⅓)
 
-    enum TileSide { case left, right }
+    enum TileSide { case left, right, top, bottom }
 
-    /// Width fractions a left/right tile steps through on repeated presses when
+    /// Fractions a half-screen tile steps through on repeated presses when
     /// "cycle tile widths" is on: half → two-thirds → one-third → half…
     static let widthCycle: [CGFloat] = [1.0 / 2.0, 2.0 / 3.0, 1.0 / 3.0]
 
-    /// Full-height tile flush to `side` at width `fraction` of the visible frame.
+    /// Keep the perpendicular dimension at full size.
     static func tileFrame(side: TileSide, fraction: CGFloat, visibleFrame v: CGRect) -> CGRect {
+        if side == .top || side == .bottom {
+            let height = v.height * fraction
+            return CGRect(x: v.minX, y: side == .top ? v.maxY - height : v.minY, width: v.width, height: height)
+        }
         let w = v.width * fraction
         let x = side == .left ? v.minX : v.maxX - w
         return CGRect(x: x, y: v.minY, width: w, height: v.height)
@@ -84,7 +89,7 @@ enum WindowArrangement {
 
 }
 
-/// Tracks the repeated-press width cycle (½ → ⅔ → ⅓) per window so it advances
+/// Tracks the repeated-press tile cycle (½ → ⅔ → ⅓) per window so it advances
 /// reliably on *every* window — including apps that don't honor an exact AX size
 /// write (min/max constraints, character-cell increments, fixed-height panels).
 /// Earlier logic re-derived the position from the window's resulting frame, so a
@@ -98,7 +103,7 @@ enum TileCycler {
     private static var lastIndex = 0
 
     /// Clear cycle state so the next tile press restarts at ½. Called when a
-    /// non-cycling arrangement (anything but a left/right half) intervenes — so
+    /// non-cycling arrangement (anything but a half) intervenes — so
     /// tile-left → maximize → tile-left restarts at ½ rather than resuming a
     /// stale index — and used as a test seam.
     static func reset() {
@@ -107,7 +112,7 @@ enum TileCycler {
         lastIndex = 0
     }
 
-    /// Width fraction to apply for tiling `windowId` to `side`. Re-tiling the same
+    /// Fraction to apply for tiling `windowId` to `side`. Re-tiling the same
     /// window to the same side steps through `WindowArrangement.widthCycle`; a
     /// different window, a different side, or the first press starts at ½.
     /// `windowId == 0` means the window id couldn't be resolved (see
@@ -1588,8 +1593,8 @@ enum Activator {
             let fraction = MainActor.assumeIsolated { TileCycler.nextFraction(windowId: wid, side: side) }
             target = WindowArrangement.tileFrame(side: side, fraction: fraction, visibleFrame: v)
         } else {
-            // A non-cycling arrangement (top/bottom half / corner / maximize / center) breaks the
-            // tile cycle, so the next tile-left/right restarts at ½ rather than
+            // A non-cycling arrangement (corner / maximize / center) breaks the
+            // tile cycle, so the next half tile restarts at ½ rather than
             // resuming a stale index.
             MainActor.assumeIsolated { TileCycler.reset() }
             target = WindowArrangement.frame(for: arrangement, visibleFrame: v, windowSize: axSize)
