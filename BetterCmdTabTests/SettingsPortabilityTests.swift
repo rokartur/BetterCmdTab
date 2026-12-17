@@ -760,8 +760,8 @@ struct SettingsPortabilityTests {
         #expect(prefs.override(for: .switchWindows).panelScalePercent == 125)
     }
 
-    @Test("round-trip: switcherDisplayMode survives export/import")
-    func displayModeRoundTrip() throws {
+    @Test("round-trip: switcherDisplayMode survives export/import", arguments: [SwitcherDisplayMode.activeWindow, .allDisplays])
+    func displayModeRoundTrip(mode: SwitcherDisplayMode) throws {
         let prefs = Preferences.shared
         let saved = prefs.switcherDisplayMode
         defer {
@@ -770,11 +770,11 @@ struct SettingsPortabilityTests {
             ]))
         }
         // Set a non-default value, export, flip live, then import the export back.
-        prefs.switcherDisplayMode = .activeWindow
+        prefs.switcherDisplayMode = mode
         let data = try Preferences.exportedJSONData()
         prefs.switcherDisplayMode = .mainDisplay
         try prefs.importSettings(from: data)
-        #expect(prefs.switcherDisplayMode == .activeWindow)
+        #expect(prefs.switcherDisplayMode == mode)
     }
 
     @Test("round-trip: shortcutOverrides survive export/import")

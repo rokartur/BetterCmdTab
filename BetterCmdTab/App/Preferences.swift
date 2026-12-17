@@ -110,12 +110,14 @@ enum SwitcherDisplayMode: String, CaseIterable {
     case activeWindow
     /// "Main display" from System Settings → Displays (the origin-zero screen).
     case mainDisplay
+    case allDisplays
 
     var displayName: String {
         switch self {
         case .mouseCursor:  return String(localized: "Monitor with the cursor")
         case .activeWindow: return String(localized: "Monitor with the active app")
         case .mainDisplay:  return String(localized: "Main display")
+        case .allDisplays:  return String(localized: "All monitors")
         }
     }
 }

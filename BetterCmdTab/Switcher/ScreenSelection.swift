@@ -6,6 +6,11 @@ import Foundation
 /// coordinate space supplied by the caller: Cocoa for screen picking, CG
 /// (top-left origin) for `pointerWarpTarget`.
 enum ScreenSelection {
+    /// Identical row geometry lets all panels share keyboard navigation and local hit tests.
+    static func sharedLayoutFrame(_ visible: [CGRect]) -> CGRect? {
+        guard let width = visible.map(\.width).min(), let height = visible.map(\.height).min() else { return nil }
+        return CGRect(x: 0, y: 0, width: width, height: height)
+    }
 
     /// Index of the screen containing the cursor `point`, or nil when the
     /// point is in a gap/outside the current display arrangement. Uses
@@ -82,7 +87,7 @@ enum ScreenSelection {
         init(_ mode: SwitcherDisplayMode, separateSpaces: Bool) {
             switch mode {
             case .activeWindow: self = separateSpaces ? .activeMonitor : .activeApp
-            case .mouseCursor, .mainDisplay: self = .live
+            case .mouseCursor, .mainDisplay, .allDisplays: self = .live
             }
         }
     }

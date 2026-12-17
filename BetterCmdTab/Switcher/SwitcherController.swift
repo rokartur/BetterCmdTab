@@ -119,6 +119,61 @@ final class SwitcherController: SwitcherViewDelegate {
     }
     private var heldPress: HeldPress?
     private let stack: SwitcherStackView
+    private var mirrors: [(panel: SwitcherPanel, stack: SwitcherStackView)] = []
+
+    private func preparePanels(on screen: NSScreen) {
+        panel.targetScreen = screen
+        let others = Preferences.shared.switcherDisplayMode == .allDisplays
+            ? NSScreen.screens.filter { $0.frame != screen.frame } : []
+        while mirrors.count > others.count {
+            let removed = mirrors.removeLast()
+            removed.panel.orderOut(nil)
+        }
+        let shared = others.isEmpty ? nil : ScreenSelection.sharedLayoutFrame([screen.visibleFrame] + others.map(\.visibleFrame))
+        panel.sharedLayoutFrame = shared
+        for (index, other) in others.enumerated() {
+            if index == mirrors.count {
+                let mirror = SwitcherPanel(isMirror: true)
+                let content = SwitcherStackView(switcher: SwitcherView(frame: .zero),
+                    shelf: SwitcherView(frame: .zero, allowsWindowCapture: true, showsHoverActions: false))
+                content.switcher.delegate = self
+                content.shelf.delegate = shelfMouse
+                mirror.contentView = content
+                mirrors.append((mirror, content))
+            }
+            mirrors[index].panel.targetScreen = other
+            mirrors[index].panel.sharedLayoutFrame = shared
+        }
+    }
+
+    private func eachSwitcher(_ update: (SwitcherView) -> Void) {
+        update(view)
+        for mirror in mirrors { update(mirror.stack.switcher) }
+    }
+
+    private func eachShelf(_ update: (SwitcherView) -> Void) {
+        update(shelf)
+        for mirror in mirrors { update(mirror.stack.shelf) }
+    }
+
+    private func presentPanels() {
+        for mirror in mirrors {
+            mirror.stack.needsLayout = true
+            mirror.panel.present(opacity: effective.panelOpacity)
+        }
+        panel.present(opacity: effective.panelOpacity)
+    }
+
+    private func vanishPanels() {
+        for mirror in mirrors { mirror.panel.vanish() }
+        panel.vanish()
+    }
+
+    private func dismissPanels() {
+        for mirror in mirrors { mirror.panel.dismiss {} }
+        panel.dismiss { [weak self] in self?.releaseIdleViews() }
+    }
+
     private var shelfHoverGrace: (timer: Timer, index: Int, pid: pid_t?)?
     /// Screen point of the last hover over the switcher, so the grace waits only for a pointer heading down.
     private var lastHoverPoint: NSPoint?
@@ -968,7 +1023,11 @@ final class SwitcherController: SwitcherViewDelegate {
         // Click-outside-to-dismiss: the panel publishes its frame (in CGEvent
         // global coordinates) on every present/dismiss; the tap hit-tests an
         // outside click against it and swallows it to dismiss the switcher.
-        panel.onFrameDidChange = { [weak self] frame in self?.hotkey.setSwitcherFrame(frame) }
+        panel.onFrameDidChange = { [weak self] frame in
+            guard let self else { return }
+            self.hotkey.setSwitcherFrame(frame, mirrors: frame == nil || self.mirrors.isEmpty
+                ? [] : self.mirrors.compactMap { $0.panel.hitFrame })
+        }
         hotkey.setClickOutsideDismiss(Preferences.shared.clickOutsideToDismiss)
         Preferences.shared.$clickOutsideToDismiss
             .receive(on: DispatchQueue.main)
@@ -1948,7 +2007,7 @@ final class SwitcherController: SwitcherViewDelegate {
         focusedWindowCaptureGen &+= 1
         _phase = .idle
         cache.setPanelVisible(false)
-        panel.dismiss { [weak self] in self?.releaseIdleViews() }
+        dismissPanels()
         rows.removeAll()
         baseRows.removeAll()
         primedApps.removeAll()
@@ -2365,7 +2424,7 @@ final class SwitcherController: SwitcherViewDelegate {
     func switcherViewDidHoverTab(_ index: Int) {
         guard tabDrillActive, tabTitles.indices.contains(index), index != tabIndex else { return }
         tabIndex = index
-        view.setTabStripSelectedIndex(tabIndex)
+        eachSwitcher { $0.setTabStripSelectedIndex(tabIndex) }
     }
 
     func switcherViewDidHover(index: Int) {
@@ -2427,7 +2486,11 @@ final class SwitcherController: SwitcherViewDelegate {
     private func selectHoveredRowIfPointerStayed(index: Int, pid: pid_t?, generation: UInt64) {
         shelfHoverGrace = nil
         guard revealGeneration == generation, phase == .visible,
-              view.bounds.contains(view.convert(panel.mouseLocationOutsideOfEventStream, from: nil)) else { return }
+              view.bounds.contains(view.convert(panel.mouseLocationOutsideOfEventStream, from: nil))
+                || mirrors.contains(where: { mirror in
+                    let other = mirror.stack.switcher
+                    return other.bounds.contains(other.convert(mirror.panel.mouseLocationOutsideOfEventStream, from: nil))
+                }) else { return }
         if rows.indices.contains(index), rows[index].pid == pid {
             selectHoveredRow(index)
         } else if let pid, let moved = rows.firstIndex(where: { $0.pid == pid }) {
@@ -2740,7 +2803,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 return
             }
             index = idx
-            view.setSelectedIndex(idx)
+            eachSwitcher { $0.setSelectedIndex(idx) }
             // No resetLetterBuffer() before commit: its refreshDisplay()
             // restores selection by (pid, title) key, which collides for
             // same-titled windows and would snap `index` back onto the first
@@ -2767,7 +2830,7 @@ final class SwitcherController: SwitcherViewDelegate {
                 return
             }
             index = idx
-            view.setSelectedIndex(idx)
+            eachSwitcher { $0.setSelectedIndex(idx) }
             // No resetLetterBuffer() before commit: its refreshDisplay()
             // restores selection by (pid, title) key, which collides for
             // same-titled windows and would snap `index` back onto the first
@@ -3164,7 +3227,7 @@ final class SwitcherController: SwitcherViewDelegate {
     /// Re-position/re-size the visible panel for `screen`. Mirrors the recompute
     /// in `handleScreenParametersChange()`; `refreshDisplay()` re-presents.
     private func applySessionScreen(_ screen: NSScreen) {
-        panel.targetScreen = screen
+        preparePanels(on: screen)
         currentMetrics = makeMetrics()
         refreshDisplay()
     }
@@ -3599,11 +3662,13 @@ final class SwitcherController: SwitcherViewDelegate {
         placeHandoffRow()
         syncActiveQuickJumpLetters()
         let sessionScreen = resolveSessionScreen()
-        panel.targetScreen = sessionScreen
+        preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
-        view.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
+        eachSwitcher {
+            $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
+        }
         relistWindowShelf()
-        panel.present(opacity: effective.panelOpacity)
+        presentPanels()
         phase = .visible
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: readsDock)
@@ -3719,11 +3784,13 @@ final class SwitcherController: SwitcherViewDelegate {
 
         syncActiveQuickJumpLetters()
         let sessionScreen = resolveSessionScreen()
-        panel.targetScreen = sessionScreen
+        preparePanels(on: sessionScreen)
         currentMetrics = makeMetrics()
-        view.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
+        eachSwitcher {
+            $0.configure(rows: rows, labels: displayLabels, selectedIndex: index, metrics: currentMetrics, effective: effective, highlightPrefix: letterBuffer)
+        }
         relistWindowShelf()
-        panel.present(opacity: effective.panelOpacity)
+        presentPanels()
         phase = .visible
         cache.setPanelVisible(true)
         dockBadgeObserver.start(enabled: effective.showUnreadBadges)
@@ -4033,7 +4100,7 @@ final class SwitcherController: SwitcherViewDelegate {
                     let isFrontmost = NSWorkspace.shared.frontmostApplication?.pid == pid
                     let mayBump = FocusResolveRetry.mayBump(attempt: attempt, resolved: wid != 0, isFrontmost: isFrontmost)
                     // The switcher panel is no window to return to; ranking it would put it ahead of the user's own.
-                    let isOwnPanel = pid == getpid() && Int(wid) == self.panel.windowNumber
+                    let isOwnPanel = pid == getpid() && (Int(wid) == self.panel.windowNumber || self.mirrors.contains { $0.panel.windowNumber == Int(wid) })
                     if mayBump, !isOwnPanel {
                         self.windowMRU.noteFocus(pid: pid, wid: wid, isFrontmost: isFrontmost, isStandard: focused.isStandard)
                     }
@@ -4798,7 +4865,7 @@ final class SwitcherController: SwitcherViewDelegate {
         let commitGeneration = revealGeneration
         let finishDismiss: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.revealGeneration == commitGeneration, self.phase == .idle else { return }
-            self.panel.dismiss { [weak self] in self?.releaseIdleViews() }
+            self.dismissPanels()
         }
         var pendingActivation: (() -> Void)?
 
@@ -4878,7 +4945,7 @@ final class SwitcherController: SwitcherViewDelegate {
         // timeouts never show as a lingering panel; `finishDismiss` does the real orderOut.
         if let pendingActivation {
             CommitFeedback.play()
-            panel.vanish()
+            vanishPanels()
             endCommitInterval(commitInterval, startedAt: commitStart)
             pendingActivation()
         } else {
@@ -4928,7 +4995,7 @@ final class SwitcherController: SwitcherViewDelegate {
         phase = .idle
         cache.setPanelVisible(false)
         dockBadgeObserver.stop()
-        panel.dismiss { [weak self] in self?.releaseIdleViews() }
+        dismissPanels()
         primedApps = []
         rows = []
         baseRows = []
@@ -5185,14 +5252,14 @@ final class SwitcherController: SwitcherViewDelegate {
 
     private func showSelection() {
         cancelShelfHoverGrace() // a keyboard step outranks a hover still in its grace
-        view.setSelectedIndex(index)
-        if updateWindowShelf() { panel.present(opacity: effective.panelOpacity) }
+        eachSwitcher { $0.setSelectedIndex(index) }
+        if updateWindowShelf() { presentPanels() }
     }
 
     private func releaseIdleViews() {
-        view.releaseIdleResources()
-        shelf.releaseIdleResources()
-        shelf.isHidden = true
+        eachSwitcher { $0.releaseIdleResources() }
+        eachShelf { $0.releaseIdleResources() }
+        eachShelf { $0.isHidden = true }
         windowsByPidMemo = nil
         cancelShelfHoverGrace()
         lastHoverPoint = nil
@@ -5217,7 +5284,7 @@ final class SwitcherController: SwitcherViewDelegate {
     private func updateWindowShelf() -> Bool {
         let sizeBefore = shelf.isHidden ? nil : shelf.intrinsicContentSize
         func hide() -> Bool {
-            shelf.isHidden = true
+            eachShelf { $0.isHidden = true }
             return sizeBefore != nil
         }
         guard let layoutMode = effective.windowShelf.layoutMode else { return hide() }
@@ -5238,11 +5305,13 @@ final class SwitcherController: SwitcherViewDelegate {
             showAppNames: shelfEffective.showApplicationNames,
             showWindowTitles: shelfEffective.showWindowTitleLabel
         )
-        shelf.configure(rows: windows, labels: [], selectedIndex: windowDrillActive ? tabIndex : -1,
-                        metrics: metrics, effective: shelfEffective)
-        shelf.isHidden = false
+        eachShelf {
+            $0.configure(rows: windows, labels: [], selectedIndex: windowDrillActive ? tabIndex : -1,
+                            metrics: metrics, effective: shelfEffective)
+        }
+        eachShelf { $0.isHidden = false }
         // Past the room, the panel would slide or clamp and the switcher row would move.
-        let visible = panel.activeScreen().visibleFrame
+        let visible = panel.sharedLayoutFrame ?? panel.activeScreen().visibleFrame
         let prefs = Preferences.shared
         let room = SwitcherPanel.room(in: visible, position: prefs.verticalPosition,
                                       topOffsetPercent: prefs.topOffsetPercent, hanging: stack.shelfExtent)
@@ -5255,7 +5324,7 @@ final class SwitcherController: SwitcherViewDelegate {
         cancelShelfHoverGrace()
         lastVisibleActivity = Date() // #16: mouse steering keeps the panel alive
         guard selectShelfWindow(at: shelfIndex) else { return }
-        shelf.setSelectedIndex(tabIndex)
+        eachShelf { $0.setSelectedIndex(tabIndex) }
     }
 
     /// `commit()` picks the drilled window; a one-window shelf has no drill, and its window is the app's.
@@ -5547,8 +5616,8 @@ final class SwitcherController: SwitcherViewDelegate {
         guard tabDrillActive, !tabTitles.isEmpty else { return }
         let count = tabTitles.count
         tabIndex = ((tabIndex + delta) % count + count) % count
-        view.setTabStripSelectedIndex(tabIndex)
-        if windowDrillActive { shelf.setSelectedIndex(tabIndex) }
+        eachSwitcher { $0.setTabStripSelectedIndex(tabIndex) }
+        if windowDrillActive { eachShelf { $0.setSelectedIndex(tabIndex) } }
     }
 
     private func commitTab() {
@@ -5599,13 +5668,13 @@ final class SwitcherController: SwitcherViewDelegate {
         let commitGeneration = revealGeneration
         let finishDismiss: @MainActor @Sendable () -> Void = { [weak self] in
             guard let self, self.revealGeneration == commitGeneration, self.phase == .idle else { return }
-            self.panel.dismiss { [weak self] in self?.releaseIdleViews() }
+            self.dismissPanels()
         }
         phase = .idle
         cache.setPanelVisible(false)
         dockBadgeObserver.stop()
         CommitFeedback.play()
-        panel.vanish()
+        vanishPanels()
         endCommitInterval(commitInterval, startedAt: commitStart)
         // Activate BEFORE dismissing the panel (same reason as commit()):
         // panel.dismiss() surrenders our key window, so a synchronous activate
@@ -6512,20 +6581,22 @@ final class SwitcherController: SwitcherViewDelegate {
             index = rows.isEmpty ? 0 : max(0, min(index, rows.count - 1))
         }
 
-        view.configure(
-            rows: rows,
-            labels: displayLabels,
-            selectedIndex: index,
-            metrics: currentMetrics,
-            effective: effective,
-            highlightPrefix: searchActive ? "" : letterBuffer,
-            searchActive: searchActive,
-            searchQuery: searchQuery,
-            tabStripItems: tabStripContents,
-            tabStripSelectedIndex: tabIndex
-        )
+        eachSwitcher {
+            $0.configure(
+                rows: rows,
+                labels: displayLabels,
+                selectedIndex: index,
+                metrics: currentMetrics,
+                effective: effective,
+                highlightPrefix: searchActive ? "" : letterBuffer,
+                searchActive: searchActive,
+                searchQuery: searchQuery,
+                tabStripItems: tabStripContents,
+                tabStripSelectedIndex: tabIndex
+            )
+        }
         relistWindowShelf()
-        panel.present(opacity: effective.panelOpacity)
+        presentPanels()
     }
 
     /// Publish only custom letters that are exact, reachable labels in the

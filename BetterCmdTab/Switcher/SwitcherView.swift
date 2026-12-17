@@ -1122,6 +1122,7 @@ final class SwitcherView: NSView {
     /// `preferredScreen()`, because `NSWindow.screen` is frame-based and would
     /// otherwise return the screen from the previous open.
     private func layoutScreenFrame() -> NSRect {
+        if let shared = (window as? SwitcherPanel)?.sharedLayoutFrame { return shared }
         let panelTarget = (window as? SwitcherPanel)?.targetScreen
         let screen = dockScreen ?? panelTarget
             ?? (window?.isVisible == true ? window?.screen : nil)
