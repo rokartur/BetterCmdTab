@@ -253,7 +253,7 @@ enum Activator {
             return raiseNextWindow(pid: active.pid)
         }
         if let running = instances.first { return activateApp(running) }
-        guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
+        guard let url = launchURL(bundleID: bundleID) else { return }
         beginActivation()
         openActivating(url, bundleID: bundleID)
     }
@@ -456,7 +456,7 @@ enum Activator {
             return
         }
         beginActivation()
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: entry.bundleID) {
+        if let url = launchURL(bundleID: entry.bundleID) {
             openActivating(url, bundleID: entry.bundleID)
         }
         completion()
@@ -801,13 +801,34 @@ enum Activator {
 
     @MainActor
     private static func bringToFront(_ app: NSRunningApplication) {
-        // A bundleless process (Minecraft's java) reports its executable as bundleURL,
-        // and opening that runs it in Terminal (#204).
-        if let bundleID = app.bundleIdentifier, let url = app.bundleURL {
-            openActivating(url, bundleID: bundleID)
-            return
-        }
+        // A running bundle URL can point at Steam's inner client (#345) or
+        // even a Java executable (#204). Address the running process directly.
         activateProcess(app)
+        guard app.bundleIdentifier != nil, !app.isTerminated else { return }
+        let pid = app.pid
+        guard pid > 0 else { return }
+        let event = reopenEvent(pid: pid)
+        _ = try? event.sendEvent(options: [.noReply, .neverInteract], timeout: 0)
+    }
+
+    static func reopenEvent(pid: pid_t) -> NSAppleEventDescriptor {
+        NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass),
+                               eventID: AEEventID(kAEReopenApplication),
+                               targetDescriptor: NSAppleEventDescriptor(processIdentifier: pid),
+                               returnID: AEReturnID(kAutoGenerateReturnID),
+                               transactionID: AETransactionID(kAnyTransactionID))
+    }
+
+    @MainActor
+    private static func launchURL(bundleID: String) -> URL? {
+        let workspace = NSWorkspace.shared
+        return launchURL(preferred: workspace.urlForApplication(withBundleIdentifier: bundleID),
+                         alternatives: workspace.urlsForApplications(withBundleIdentifier: bundleID))
+    }
+
+    static func launchURL(preferred: URL?, alternatives: @autoclosure () -> [URL]) -> URL? {
+        if let preferred, preferred.pathExtension.lowercased() == "app" { return preferred }
+        return alternatives().first { $0.pathExtension.lowercased() == "app" }
     }
 
     /// Launch-style activation is cooperative too on macOS 14+: without the yield the

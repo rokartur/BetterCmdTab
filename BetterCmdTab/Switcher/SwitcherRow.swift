@@ -362,9 +362,16 @@ struct SwitcherRow {
         }
     }
 
+    // Steam's CEF helper owns the library window. Keep its PID and bundle
+    // ID for actions and app rules, and override only its presentation.
+    static func isSteamHelper(_ bundleID: String?) -> Bool {
+        bundleID == "com.valvesoftware.steam.helper"
+    }
+
     var appName: String {
         switch subject {
-        case .running(let app): return app.localizedName ?? ""
+        case .running(let app):
+            return Self.isSteamHelper(app.bundleIdentifier) ? "Steam" : (app.localizedName ?? "")
         case .launchable(let installed): return installed.name
         case .recentlyClosed(let entry): return entry.appName
         case .handoff(let suggestion): return suggestion.appName
