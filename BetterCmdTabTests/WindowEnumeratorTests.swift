@@ -7,6 +7,13 @@ import Testing
 @Suite("WindowEnumerator")
 struct WindowEnumeratorTests {
 
+    @Test func onlyQuillsNetworkingProxyIsExcluded() {
+        let quill = "com.quillmeetings.Quill-desktop"
+        #expect(WindowEnumerator.isQuillProxy(title: "Networking Proxy Window", bundleID: quill))
+        #expect(!WindowEnumerator.isQuillProxy(title: "Networking Proxy Window", bundleID: "com.example.editor"))
+        #expect(!WindowEnumerator.isQuillProxy(title: "Meeting", bundleID: quill))
+    }
+
     // MARK: - cgWindowBucket
 
     @Test("layer 0, opaque, large enough -> normal")
