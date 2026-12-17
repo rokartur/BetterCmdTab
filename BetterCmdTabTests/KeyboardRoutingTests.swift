@@ -97,3 +97,39 @@ extension KeyboardRoutingTests {
         #expect(steps == [1, 1, -1, -1, 1, 1, -1, -1])
     }
 }
+
+extension KeyboardRoutingTests {
+    @Test func inputSourceShortcutsBypassSearch() async throws {
+        let tap = try openPanel()
+        tap.setSearchMode(true)
+        var query = ""
+        tap.onEvent = { event in
+            if case .searchInput(let character) = event {
+                query.append(character)
+            } else {
+                Issue.record("Unexpected \(event)")
+            }
+        }
+        for flags: CGEventFlags in [.maskControl, [.maskControl, .maskAlternate]] {
+            let event = try key(49, flags: flags)
+            #expect(tap.handle(type: .keyDown, event: event) != nil)
+        }
+        let plain = try key(49, flags: [])
+        let held = try key(49)
+        #expect(tap.handle(type: .keyDown, event: plain) == nil)
+        #expect(tap.handle(type: .keyDown, event: held) == nil)
+        let custom = try key(49, flags: [.maskCommand, .maskShift, .maskAlphaShift])
+        #expect(tap.handle(type: .keyDown, event: custom) == nil)
+        let modifiers: CGEventFlags = [.maskCommand, .maskShift]
+        let parameters: [Int64] = [32, 49, Int64(modifiers.rawValue)]
+        tap.setInputSourceShortcuts(HotkeyTap.InputSourceShortcut.read([
+            "60": ["enabled": true, "value": ["parameters": parameters]],
+            "61": ["enabled": false],
+        ]))
+        #expect(tap.handle(type: .keyDown, event: custom) != nil)
+        let disabled = try key(49, flags: [.maskControl, .maskAlternate])
+        #expect(tap.handle(type: .keyDown, event: disabled) == nil)
+        await drainEvents(for: tap)
+        #expect(query.count == 4)
+    }
+}
