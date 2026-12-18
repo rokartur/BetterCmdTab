@@ -545,9 +545,10 @@ enum WindowEnumerator {
         // Native macOS window tabs: each tab is its own NSWindow at the group's
         // shared frame. On current macOS AppKit exposes only the FRONT tab in
         // the app's window list — the background tabs surface only via the
-        // brute scan, so a brute-only window at an AX-listed window's exact
-        // frame is a background tab (two real overlapping windows are both
-        // AX-listed — issue #10 stays safe). Shapes that rule misses (issue
+        // brute scan, so a spaceless brute-only window at an AX-listed window's
+        // exact frame is a background tab (two real overlapping windows are both
+        // AX-listed — issue #10 stays safe; a window on another Space is missing
+        // from the AX list too, but resolves to that Space). Shapes that rule misses (issue
         // #81) — a background tab left at its stale pre-merge frame
         // (CotEditor), or AX-listed on macOS builds that list every tab window
         // (Sonoma) — are caught by the near-frame rule: ordered out near a front
@@ -563,16 +564,19 @@ enum WindowEnumerator {
         let onscreen = raws.map { onscreenWids.contains($0.cgWindowID) }
         let fullscreen = raws.map(\.fullscreen)
         // Space membership is one WindowServer IPC per window, so resolve it
-        // only for the windows the near-frame tab rule can act on. Empty for
-        // apps without a tab-shaped group — the common case pays nothing.
+        // only for ordered-out windows near another window's frame, the ones
+        // either tab rule can act on. Empty for apps without a tab-shaped
+        // group — the common case pays nothing.
         var spaceless = [Bool](repeating: false, count: raws.count)
         var onSpace = [Bool](repeating: false, count: raws.count)
-        // Under Stage Manager the near-frame rule is off (see `isStageManagerEnabled`),
-        // so skip the per-window Space IPCs that only feed it.
+        // Under Stage Manager the near-frame rule is off (see `isStageManagerEnabled`)
+        // and its mass ordering-out would put every window in the query, so skip
+        // it. Known gap: the exact-frame rule then can't tell a window on another
+        // Space from a background tab, and still folds it.
         let stageManager = isStageManagerEnabled
         let spaceQueryIndices = stageManager
             ? []
-            : tabSpaceQueryIndices(frames: frames, fromAXList: fromAXList, onscreen: onscreen, fullscreen: fullscreen)
+            : tabSpaceQueryIndices(frames: frames, onscreen: onscreen)
         if !spaceQueryIndices.isEmpty {
             let membership = PrivateAPI.spaceMembership(forWindows: spaceQueryIndices.map { raws[$0].cgWindowID })
             for i in spaceQueryIndices {
@@ -660,26 +664,19 @@ enum WindowEnumerator {
     }
 
     /// Indices whose Space membership `resolveTabStacks` needs: ordered-out
-    /// windows sitting near another window's frame that the exact-frame brute
-    /// rule alone can't classify. That covers AX-listed tabs (the Sonoma shape),
-    /// brute-only tabs whose stale frame drifted off the group's (CotEditor),
-    /// and a whole group ordered out on another Space or hidden, where the front
-    /// tab is found by its Space (#301). Empty, the common case, means the
-    /// caller skips the per-window `CGSCopySpacesForWindows` IPCs entirely.
-    /// Pure, so the gate is unit-testable.
-    static func tabSpaceQueryIndices(frames: [CGRect?], fromAXList: [Bool], onscreen: [Bool], fullscreen: [Bool]) -> [Int] {
+    /// windows sitting near another window's frame. That covers brute-only tabs
+    /// at the group's exact frame, which look the same as a window on another
+    /// Space (two maximized windows on one display), AX-listed tabs (the Sonoma
+    /// shape), brute-only tabs whose stale frame drifted off the group's
+    /// (CotEditor), and a whole group ordered out on another Space or hidden,
+    /// where the front tab is found by its Space (#301). Empty, the common case
+    /// of apps without tab-shaped groups, means the caller skips the per-window
+    /// `CGSCopySpacesForWindows` IPCs entirely. Pure, so the gate is unit-testable.
+    static func tabSpaceQueryIndices(frames: [CGRect?], onscreen: [Bool]) -> [Int] {
         let n = frames.count
-        // Exact frames of AX-listed windows: a brute-only window at one of these
-        // is folded by the exact rule with no Space data needed. A fullscreen
-        // window anchors only the near-frame rule, so its tabs need their Space.
-        var axFrames = Set<String>()
-        for i in 0..<n where fromAXList[i] && !fullscreen[i] {
-            if let f = frames[i] { axFrames.insert(frameKey(f)) }
-        }
         var indices: [Int] = []
         for i in 0..<n where !onscreen[i] {
             guard let f = frames[i] else { continue }
-            if !fromAXList[i] && axFrames.contains(frameKey(f)) { continue }
             let hasNearPeer = (0..<n).contains { j in
                 guard j != i, let peer = frames[j] else { return false }
                 return isNearTabFrame(f, peer)
@@ -696,10 +693,12 @@ enum WindowEnumerator {
     /// a zoomed window on the desktop has exactly the fullscreen frame (#301).
     ///
     /// A window is a background tab when either:
-    /// - it is brute-only at the *exact* frame of an AX-listed window — AppKit
-    ///   lists only the front tab, so the brute scan is the only place
-    ///   background tabs surface on current macOS. Two real overlapping
-    ///   windows are both AX-listed, so issue #10 stays safe. Or:
+    /// - it is brute-only at the *exact* frame of an AX-listed window and
+    ///   resolves to no Space — AppKit lists only the front tab, so the brute
+    ///   scan is the only place background tabs surface on current macOS. Two
+    ///   real overlapping windows are both AX-listed, so issue #10 stays safe;
+    ///   a real window on another Space is missing from the AX list too, but it
+    ///   resolves to that Space (two maximized windows on one display). Or:
     /// - it is ordered out (`onscreen[i] == false`) *near* a front's frame (size
     ///   within `tabSizeTolerance`, origin within `tabFrameTolerance`) and
     ///   WindowServer reports it *spaceless*. A front is an ordered-in AX-listed
@@ -757,7 +756,7 @@ enum WindowEnumerator {
         for i in 0..<n {
             guard let f = frames[i], !fullscreen[i] else { continue }
             var front: Int?
-            if !fromAXList[i], let exact = frontForFrame[frameKey(f)], exact != i {
+            if !fromAXList[i], !onSpace[i], let exact = frontForFrame[frameKey(f)], exact != i {
                 front = exact
             } else if !stageManager, !onscreen[i], spaceless[i],
                       let near = nearFronts.first(where: { $0 != i && isNearTabFrame(f, frames[$0]!) }) {

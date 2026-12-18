@@ -44,13 +44,8 @@ struct TabStackResolutionTests {
         )
     }
 
-    private func query(frames: [CGRect?], fromAXList: [Bool], onscreen: [Bool], fullscreen: [Bool]? = nil) -> [Int] {
-        WindowEnumerator.tabSpaceQueryIndices(
-            frames: frames,
-            fromAXList: fromAXList,
-            onscreen: onscreen,
-            fullscreen: fullscreen ?? [Bool](repeating: false, count: frames.count)
-        )
+    private func query(frames: [CGRect?], onscreen: [Bool]) -> [Int] {
+        WindowEnumerator.tabSpaceQueryIndices(frames: frames, onscreen: onscreen)
     }
 
     // MARK: - Stage Manager (#116)
@@ -152,6 +147,24 @@ struct TabStackResolutionTests {
         )
         #expect(r.keep == [true, true])
         #expect(r.siblingIndices.isEmpty)
+    }
+
+    /// Measured on macOS 27.2 with Brave: two maximized windows on one display,
+    /// one on the current Space and one on another. Only the current-Space one
+    /// is AX-listed; the brute scan recovers the other at the identical frame.
+    /// It resolves to a Space, so it is a real window, not a tabbed-away one.
+    @Test("a brute-only window at a listed window's exact frame on another Space is kept")
+    func exactFrameWindowOnAnotherSpaceKept() {
+        let r = resolve(
+            frames: [F, F],
+            fromAXList: [true, false],
+            onscreen: [true, false],
+            onSpace: [true, true],
+            expand: false
+        )
+        #expect(r.keep == [true, true])
+        #expect(r.siblingIndices.isEmpty)
+        #expect(r.tabSibling == [false, false])
     }
 
     @Test("collapse folds a spaceless background tab left at a stale cascade frame (issue #81)")
@@ -423,21 +436,21 @@ struct TabStackResolutionTests {
 
     // MARK: - tabSpaceQueryIndices (Space-IPC gate)
 
-    @Test("no Space query for the common shape (brute tabs at the exact group frame)")
-    func noQueryForExactBruteTabs() {
+    /// Brute tabs at the exact group frame look the same as a window on another
+    /// Space, so they need their Space too.
+    @Test("Space query covers brute-only windows at the exact group frame")
+    func queryCoversExactBruteTabs() {
         let indices = query(
             frames: [F, F, F],
-            fromAXList: [true, false, false],
             onscreen: [true, false, false]
         )
-        #expect(indices.isEmpty)
+        #expect(indices == [1, 2])
     }
 
     @Test("no Space query when every window is ordered in")
     func noQueryWhenAllOnscreen() {
         let indices = query(
             frames: [F, F],
-            fromAXList: [true, true],
             onscreen: [true, true]
         )
         #expect(indices.isEmpty)
@@ -447,7 +460,6 @@ struct TabStackResolutionTests {
     func queryCoversStaleFrameCandidates() {
         let indices = query(
             frames: [F, Fstale, Fstale, G],
-            fromAXList: [true, false, false, true],
             onscreen: [true, false, false, true]
         )
         #expect(indices == [1, 2])
@@ -457,7 +469,6 @@ struct TabStackResolutionTests {
     func queryCoversAXListedCandidates() {
         let indices = query(
             frames: [F, F, F, G],
-            fromAXList: [true, true, true, true],
             onscreen: [true, false, false, true]
         )
         #expect(indices == [1, 2])
@@ -467,19 +478,18 @@ struct TabStackResolutionTests {
     func queryCoversHiddenApp() {
         let indices = query(
             frames: [F, F],
-            fromAXList: [true, true],
             onscreen: [false, false]
         )
         #expect(indices == [0, 1])
     }
 
+    /// The gate no longer looks at full screen, so this now matches the
+    /// exact-frame case above; kept so the #301 shape stays pinned.
     @Test("Space query covers the tabs of a full-screen window on its own Space (issue #301)")
     func queryCoversFullScreenTabs() {
         let indices = query(
             frames: [F, F, F],
-            fromAXList: [true, false, false],
-            onscreen: [true, false, false],
-            fullscreen: [true, false, false]
+            onscreen: [true, false, false]
         )
         #expect(indices == [1, 2])
     }
@@ -488,7 +498,6 @@ struct TabStackResolutionTests {
     func queryCoversGroupOnAnotherSpace() {
         let indices = query(
             frames: [F, F, F, G],
-            fromAXList: [false, false, false, false],
             onscreen: [false, false, false, false]
         )
         #expect(indices == [0, 1, 2])
@@ -498,7 +507,6 @@ struct TabStackResolutionTests {
     func noQueryForFarWindow() {
         let indices = query(
             frames: [F, G],
-            fromAXList: [true, false],
             onscreen: [true, false]
         )
         #expect(indices.isEmpty)
