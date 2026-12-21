@@ -563,7 +563,7 @@
 			repositoryURL = "https://github.com/rokartur/BetterShortcuts.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.1.1;
+				minimumVersion = 0.3.10;
 			};
 		};
 		BP0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterPermissions" */ = {
@@ -571,7 +571,7 @@
 			repositoryURL = "https://github.com/rokartur/BetterPermissions.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 1.0.0;
+				minimumVersion = 1.0.3;
 			};
 		};
 		BS0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterSettings" */ = {
@@ -579,7 +579,7 @@
 			repositoryURL = "https://github.com/rokartur/BetterSettings.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.5.4;
+				minimumVersion = 0.5.5;
 			};
 		};
 		BU0000000000000000000001 /* XCRemoteSwiftPackageReference "BetterUpdater" */ = {
@@ -587,7 +587,7 @@
 			repositoryURL = "https://github.com/rokartur/BetterUpdater.git";
 			requirement = {
 				kind = upToNextMajorVersion;
-				minimumVersion = 0.1.0;
+				minimumVersion = 0.3.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
