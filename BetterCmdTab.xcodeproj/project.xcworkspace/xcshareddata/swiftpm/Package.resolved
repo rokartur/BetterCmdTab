@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rokartur/BetterPermissions.git",
       "state" : {
-        "revision" : "9acc215f6c41624b2fc836dad2dd02972e3377bd",
-        "version" : "1.0.2"
+        "revision" : "c0778b96065eb34c340314053b355ada9fdb997c",
+        "version" : "1.0.3"
       }
     },
     {
@@ -15,8 +15,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rokartur/BetterSettings.git",
       "state" : {
-        "revision" : "232de3e95ebe1616fefb7a1191285fb926d47d39",
-        "version" : "0.5.4"
+        "revision" : "07fc11348488582d320291859a1fdcd0e01cef32",
+        "version" : "0.5.5"
       }
     },
     {
@@ -24,8 +24,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rokartur/BetterShortcuts.git",
       "state" : {
-        "revision" : "4f7282ad0eef07dd90aa242776a7f831049e8c12",
-        "version" : "0.3.9"
+        "revision" : "4e0b09f3568f50101a987ad2a048a133fe13d2a1",
+        "version" : "0.3.10"
       }
     },
     {
@@ -33,8 +33,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/rokartur/BetterUpdater.git",
       "state" : {
-        "revision" : "f3a73ecfdc44641f2c8c638e2d95eb2907302f49",
-        "version" : "0.2.8"
+        "revision" : "e8bf9b5a06af311704879ddb6d8c06d8c5b17e87",
+        "version" : "0.3.0"
       }
     },
     {
