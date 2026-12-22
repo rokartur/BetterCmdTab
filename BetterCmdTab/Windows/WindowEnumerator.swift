@@ -306,9 +306,18 @@ enum WindowEnumerator {
         wid != 0 && expected.contains(wid) && !covered.contains(wid) && liveID() == wid
     }
 
+    /// The windows of the last scan that WindowServer still lists. Stands in for the
+    /// AX answer while the app is too busy to give one: its windows are open and on
+    /// screen, and an empty scan would turn it into a "no window" row at the end.
+    static func windowsKeptWhileBusy(_ previous: [WindowInfo], expected: Set<CGWindowID>) -> [WindowInfo] {
+        previous.filter { expected.contains($0.cgWindowID) }
+    }
+
     /// Full per-pid window enumeration. Returns the windows plus the
     /// `uncoverableWids` the caller should memoize (keyed on this same
     /// `expectedCGWindowIDs`) to short-circuit `needsBruteScan` next time.
+    /// `isBusy` is true when the app has windows but let an AX read time out, so
+    /// the result is stale or partial and the caller should scan again.
     static func enumerate(
         forPid pid: pid_t,
         isRegularApp: Bool = true,
@@ -318,7 +327,7 @@ enum WindowEnumerator {
         nonNormalLayerWids: Set<CGWindowID> = [],
         onscreenWids: Set<CGWindowID> = [],
         previous: [WindowInfo] = []
-    ) -> (windows: [WindowInfo], uncoverable: Set<CGWindowID>) {
+    ) -> (windows: [WindowInfo], uncoverable: Set<CGWindowID>, isBusy: Bool) {
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, Self.confirmedTimeout)
 
@@ -358,8 +367,15 @@ enum WindowEnumerator {
         }
 
         var windowsValue: AnyObject?
-        if AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue) == .success,
-           let axWindows = windowsValue as? [AXUIElement] {
+        let listResult = AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &windowsValue)
+        // No CG window means nothing to wait for (a process without an AX server
+        // gives the same error on every read).
+        var isBusy = listResult == .cannotComplete && !expectedCGWindowIDs.isEmpty
+        if isBusy {
+            let kept = windowsKeptWhileBusy(previous, expected: expectedCGWindowIDs)
+            if !kept.isEmpty { return (sortedByZOrder(kept, cgZOrder: cgZOrder), [], true) }
+        }
+        if listResult == .success, let axWindows = windowsValue as? [AXUIElement] {
             for w in axWindows { appendIfNew(w) }
         }
 
@@ -494,11 +510,19 @@ enum WindowEnumerator {
         }
         var raws: [RawWindow] = []
         raws.reserveCapacity(elements.count)
+        // Windows whose own attribute read timed out, carried over from `previous`.
+        var kept: [WindowInfo] = []
         let isOwnProcess = pid == getpid()
         for window in elements {
             AXUIElementSetMessagingTimeout(window, Self.confirmedTimeout)
             var valuesRef: CFArray?
-            guard AXUIElementCopyMultipleAttributeValues(window, attrNames, AXCopyMultipleAttributeOptions(rawValue: 0), &valuesRef) == .success,
+            let result = AXUIElementCopyMultipleAttributeValues(window, attrNames, AXCopyMultipleAttributeOptions(rawValue: 0), &valuesRef)
+            if result == .cannotComplete, let wid = widByElement[AXRef(element: window)] {
+                isBusy = true
+                kept += windowsKeptWhileBusy(previous, expected: expectedCGWindowIDs.intersection([wid]))
+                continue
+            }
+            guard result == .success,
                   let values = valuesRef as? [AnyObject], values.count == 7 else { continue }
 
             let subrole = (values[0] as? String) ?? ""
@@ -614,9 +638,10 @@ enum WindowEnumerator {
         }
 
         // Wids the CG hint listed but no accepted AX window covered — memoize so
-        // the next refresh with the same hint skips the brute sweep entirely.
-        let uncoverable = uncoverableWids(expectedCGWindowIDs: expectedCGWindowIDs, coveredWids: seenByWid)
-        return (sortedByZOrder(infos, cgZOrder: cgZOrder), uncoverable)
+        // the next refresh with the same hint skips the brute sweep entirely. A
+        // busy app proves nothing about its windows, so nothing is memoized then.
+        let uncoverable = isBusy ? [] : uncoverableWids(expectedCGWindowIDs: expectedCGWindowIDs, coveredWids: seenByWid)
+        return (sortedByZOrder(infos + kept, cgZOrder: cgZOrder), uncoverable, isBusy)
     }
 
     /// Result of grouping a pid's windows into native tab stacks.

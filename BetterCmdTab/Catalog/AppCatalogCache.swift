@@ -26,6 +26,7 @@ final class AppCatalogCache {
         var windows: [WindowInfo] = []
         var expected: Set<CGWindowID> = []
         var uncoverable: Set<CGWindowID> = []
+        var isBusy = false
     }
 
     private(set) var entries: [pid_t: AppCacheEntry] = [:]
@@ -67,6 +68,7 @@ final class AppCatalogCache {
     /// 256-id sweep. Any real window open/close changes the hint and re-arms a
     /// full sweep. Evicted with the pid's entry and on observer teardown.
     private var pidCoverage: [pid_t: (expected: Set<CGWindowID>, uncoverable: Set<CGWindowID>)] = [:]
+    private var busyRescans = BusyRescanSchedule()
     private weak var mru: MRUTracker?
     private var observers: [NSObjectProtocol] = []
     private var unlockObserver: NSObjectProtocol?
@@ -162,6 +164,7 @@ final class AppCatalogCache {
         entries.removeAll()
         hasCompletedFullScan = false
         pidCoverage.removeAll()
+        busyRescans = BusyRescanSchedule()
         pidWriteGeneration.removeAll()
         mru = nil
     }
@@ -369,7 +372,7 @@ final class AppCatalogCache {
         let lifecycle = lifecycleGeneration
         let previous = entries
         snapshotQueue.async { [weak self] in
-            let fresh = Self.computeEntries(previous: previous)
+            let (fresh, busyPids) = Self.computeEntries(previous: previous)
             DispatchQueue.main.async {
                 guard let self, self.isRunning,
                       lifecycle == self.lifecycleGeneration else { return }
@@ -384,6 +387,7 @@ final class AppCatalogCache {
                 where fresh[pid] == nil && (self.pidWriteGeneration[pid] ?? 0) <= gen {
                     self.entries.removeValue(forKey: pid)
                 }
+                for pid in Set(fresh.keys).union(busyPids) { self.noteScan(pid: pid, isBusy: busyPids.contains(pid)) }
                 self.hasCompletedFullScan = true
                 // Drop coverage memos for pids the merged cache no longer lists
                 // (terminated apps a missed observer teardown left behind); the
@@ -419,24 +423,24 @@ final class AppCatalogCache {
         }
     }
 
-    nonisolated private static func computeEntries(previous: [pid_t: AppCacheEntry]) -> [pid_t: AppCacheEntry] {
+    nonisolated private static func computeEntries(previous: [pid_t: AppCacheEntry]) -> (entries: [pid_t: AppCacheEntry], busyPids: Set<pid_t>) {
         // Self is included so the Settings window shows up in the switcher; the
         // windowless switcher panel is filtered out by WindowEnumerator
         // (non-standard AX subrole) and the accessory rule then drops self when
         // no Settings window is open.
         let candidates = NSWorkspace.shared.runningApplications.filter(canHaveSwitchableWindows)
         let count = candidates.count
-        guard count > 0 else { return [:] }
+        guard count > 0 else { return ([:], []) }
 
         let cgSnapshot = WindowEnumerator.snapshotCGWindowMap()
 
-        var windowsBuffer: [[WindowInfo]] = Array(repeating: [], count: count)
-        windowsBuffer.withUnsafeMutableBufferPointer { buffer in
+        var scanBuffer = [(windows: [WindowInfo], isBusy: Bool)](repeating: ([], false), count: count)
+        scanBuffer.withUnsafeMutableBufferPointer { buffer in
             let output = DisjointWriteBuffer(buffer)
             DispatchQueue.concurrentPerform(iterations: count) { index in
                 let app = candidates[index]
                 let pid = app.pid
-                output.set(WindowEnumerator.enumerate(
+                let result = WindowEnumerator.enumerate(
                     forPid: pid,
                     isRegularApp: app.activationPolicy == .regular,
                     expectedCGWindowIDs: cgSnapshot.ids(for: pid),
@@ -444,22 +448,25 @@ final class AppCatalogCache {
                     nonNormalLayerWids: cgSnapshot.nonNormalLayer(for: pid),
                     onscreenWids: cgSnapshot.onscreen(for: pid),
                     previous: previous[pid]?.windows ?? []
-                ).windows, at: index)
+                )
+                output.set((result.windows, result.isBusy), at: index)
             }
         }
 
         var dict: [pid_t: AppCacheEntry] = [:]
         dict.reserveCapacity(count)
+        var busyPids = Set<pid_t>()
         for index in 0..<count {
             let app = candidates[index]
-            let windows = windowsBuffer[index]
+            let windows = scanBuffer[index].windows
+            if scanBuffer[index].isBusy { busyPids.insert(app.pid) }
             if app.activationPolicy == .regular {
                 dict[app.pid] = AppCacheEntry(app: app, windows: windows, isRegular: true)
             } else if app.activationPolicy == .accessory, !windows.isEmpty {
                 dict[app.pid] = AppCacheEntry(app: app, windows: windows, isRegular: false)
             }
         }
-        return dict
+        return (dict, busyPids)
     }
 
     nonisolated private static func canHaveSwitchableWindows(_ app: NSRunningApplication) -> Bool {
@@ -649,6 +656,7 @@ final class AppCatalogCache {
         // memo too, before the observer guard so it clears even if no observer
         // was installed.
         pidCoverage.removeValue(forKey: pid)
+        busyRescans.reset(pid)
         axObserverFailures.remove(pid)
         // Invalidate an off-main build even when no observer has attached yet.
         axObserversInstalling.removeValue(forKey: pid)
@@ -728,6 +736,19 @@ final class AppCatalogCache {
         }
     }
 
+    /// A busy app posts no notification when it catches up, so without this its
+    /// entry would keep the stale scan until the user switched to it.
+    private func noteScan(pid: pid_t, isBusy: Bool) {
+        guard isBusy else { return busyRescans.reset(pid) }
+        guard let delay = busyRescans.next(pid) else { return }
+        let lifecycle = lifecycleGeneration
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, self.isRunning, lifecycle == self.lifecycleGeneration,
+                  self.busyRescans.fire(pid) else { return }
+            self.scheduleBumpApp(pid: pid)
+        }
+    }
+
     /// Refresh the cached window inventory for a set of pids off one shared CG
     /// snapshot. Self is no longer force-removed: as an accessory app it only
     /// earns a cache entry when it has a window (the Settings window). Showing/
@@ -799,7 +820,7 @@ final class AppCatalogCache {
                     onscreenWids: cgSnapshot.onscreen(for: item.pid),
                     previous: item.previous
                 )
-                return BumpScan(windows: result.windows, expected: expected, uncoverable: result.uncoverable)
+                return BumpScan(windows: result.windows, expected: expected, uncoverable: result.uncoverable, isBusy: result.isBusy)
             }
             var scanBuffer = [BumpScan](repeating: BumpScan(), count: count)
             if count == 1 {
@@ -822,6 +843,7 @@ final class AppCatalogCache {
                     let pid = planSnapshot[index].pid
                     let scan = scanBuffer[index]
                     self.pidBumpInFlight.remove(pid)
+                    self.noteScan(pid: pid, isBusy: scan.isBusy)
                     if let app = appsSnapshot[pid], (self.pidWriteGeneration[pid] ?? 0) <= gen {
                         self.pidWriteGeneration[pid] = gen
                         if planSnapshot[index].isRegular {
