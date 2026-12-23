@@ -206,11 +206,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "command", accessibilityDescription: "BetterCmdTab")
-            button.image?.isTemplate = true
+            button.image = Self.statusIcon()
+            button.imageScaling = .scaleNone
         }
         item.menu = statusMenu.menu
         statusItem = item
+    }
+
+    /// At its default size, the symbol's strokes split evenly across two pixels
+    /// and look blurry on non-Retina displays. At 15 pt medium, each stroke gets
+    /// one near-solid pixel.
+    private static func statusIcon() -> NSImage? {
+        guard let symbol = NSImage(systemSymbolName: "command", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium)) else { return nil }
+        let icon = NSImage(size: NSSize(width: 18, height: 16), flipped: false) { _ in
+            symbol.draw(at: .zero, from: .zero, operation: .sourceOver, fraction: 1)
+            return true
+        }
+        icon.isTemplate = true
+        icon.accessibilityDescription = "BetterCmdTab"
+        return icon
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
