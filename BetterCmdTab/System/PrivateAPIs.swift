@@ -154,8 +154,10 @@ enum PrivateAPI {
         let ignoreGlobalClipShape: UInt32 = 1 << 11
         // Without fullSize, Stage Manager skews the frame.
         let fullSize: UInt32 = 1 << 19
+        // Without offScreen, Show Desktop clips the frame to the visible strip.
+        let offScreen: UInt32 = 1 << 15
         let nominal: UInt32 = nominalResolution ? 1 << 9 : 0
-        let options = ignoreGlobalClipShape | fullSize | nominal
+        let options = ignoreGlobalClipShape | fullSize | offScreen | nominal
         let images = capture(mainConnection(), &windowID, 1, options)?.takeRetainedValue() as? [CGImage]
         return images?.first
     }
